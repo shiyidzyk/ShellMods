@@ -45,6 +45,10 @@
 
   /* ---------------- 动态背景（color4bg Ambient Light，MIT） ---------------- */
 
+  // 出厂 speed 是 500（u_time = frame / speed），数值越大越慢。
+  // 不用 update('speed', v)：它的映射是 (4900-400v)/9，最慢只到 544，几乎调不动。
+  const AMBIENT_SPEED = 1500;
+
   const AMBIENT = {
     dark: {
       colors: ['#0a0c0f', '#2b1216', '#0d2f40', '#1f6d86', '#0a0c0f'],
@@ -89,6 +93,7 @@
       ambientBg.colors(cfg.colors);
       ambientBg.update('brightness', cfg.brightness);
       ambientBg.update('darkness', cfg.darkness);
+      ambientBg.speed = AMBIENT_SPEED;
     } catch (e) { }
   }
 
