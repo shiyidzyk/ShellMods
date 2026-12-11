@@ -348,10 +348,10 @@ func shell_set_range(kind: String, from_i: int, count: int) -> int:
 	var a = spawner.get("sequenceArray")
 	if a == null:
 		return -1
-	var n := a.size()
+	var n: int = int(a.size())
 	if from_i < 0 or from_i >= n:
 		return -1
-	var last := n - 1 if count < 0 else mini(n - 1, from_i + count - 1)
+	var last: int = (n - 1) if count < 0 else mini(n - 1, from_i + count - 1)
 	for i in range(from_i, last + 1):
 		a[i] = kind
 		_apply_shell_visual(i, kind == "live")

@@ -57,13 +57,13 @@ if (Test-Path -LiteralPath $target) {
     $oldCfg = Join-Path $target 'mods.json'
     $keepCfg = $null
     if (Test-Path -LiteralPath $oldCfg) { $keepCfg = Get-Content -LiteralPath $oldCfg -Raw }
-    Copy-Item -LiteralPath $payload -Destination $target -Recurse -Force
+    Copy-Item -Path (Join-Path $payload '*') -Destination $target -Recurse -Force
     if ($keepCfg -ne $null) {
         $null = Set-Content -LiteralPath (Join-Path $target 'mods.json') -Value $keepCfg -NoNewline -Encoding utf8
         Step 'kept your existing mods.json (enable flags untouched)'
     }
 } else {
-    Copy-Item -LiteralPath $payload -Destination $target -Recurse -Force
+    Copy-Item -Path (Join-Path $payload '*') -Destination $target -Recurse -Force
 }
 Step "payload copied to $target"
 

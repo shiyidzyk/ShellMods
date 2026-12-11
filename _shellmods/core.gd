@@ -25,11 +25,14 @@ var hotkeys := {}           # keycode -> [owner ids]
 
 var _log_path := ""
 var _mods_cfg_path := ""
+var _pending := {}          # 只差能力未就绪的 mod：id -> {id,name,version,entry,dir,requires}
+var _retry_cd := 0.0
+var _saw_api := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_process(false)
+	set_process(true)
 	base_dir = _resolve_base_dir()
 	_log_path = base_dir.path_join("modcore.log")
 	_mods_cfg_path = base_dir.path_join("mods.json")
@@ -201,7 +204,8 @@ func _load_mods() -> void:
 		var miss := _missing_features(requires)
 		if miss.size() > 0:
 			failed.append({"id": id, "reason": "missing features: " + ", ".join(miss)})
-			log_line("skip %s: missing features %s" % [id, str(miss)])
+			_pending[id] = {"id": id, "name": name, "version": ver, "dir": dir, "entry": entry, "requires": requires}
+			log_line("skip %s: missing features %s (will retry when api is live)" % [id, str(miss)])
 			continue
 
 		var script = load(epath)
@@ -228,6 +232,59 @@ func _load_mods() -> void:
 			_register(id, hk)
 
 
+# ============================================================
+# 延迟加载：进游戏后 API 才拿得到 RoundManager，此时把只差能力的 mod 补上
+# ============================================================
+func _process(delta: float) -> void:
+	if api == null:
+		return
+	if not (api.ready() or api.is_multiplayer()):
+		return
+	if not _saw_api:
+		_saw_api = true
+		log_line("api live: %s passthrough" % ("multiplayer" if api.is_multiplayer() else "single"))
+		if _pending.size() > 0:
+			_retry_pending()
+		_write_session()
+		return
+	if _pending.size() > 0:
+		_retry_cd -= delta
+		if _retry_cd <= 0.0:
+			_retry_cd = 1.5
+			_retry_pending()
+			_write_session()
+
+
+func _retry_pending() -> void:
+	for id in _pending.keys():
+		var p = _pending[id]
+		var miss := _missing_features(p["requires"])
+		if miss.size() > 0:
+			continue
+		var epath: String = str(p["dir"]).path_join(str(p["entry"]))
+		var script = load(epath)
+		var inst = script.new() if script != null else null
+		if inst == null:
+			log_line("retry %s failed: load/instantiate" % id)
+			_pending.erase(id)
+			continue
+		inst.name = "mod_" + str(id)
+		add_child(inst)
+		loaded.append({"id": id, "name": p["name"], "version": p["version"], "node": inst})
+		_drop_failed(id)
+		_pending.erase(id)
+		log_line("loaded %s v%s (deferred)" % [id, p["version"]])
+		var hk = inst.get("HOTKEYS")
+		if hk is Array and hk.size() > 0:
+			_register(str(id), hk)
+
+
+func _drop_failed(id: String) -> void:
+	for i in range(failed.size() - 1, -1, -1):
+		if str(failed[i].get("id", "")) == id:
+			failed.remove_at(i)
+
+
 func _missing_features(requires: Array) -> Array:
 	var out := []
 	if api == null:
@@ -237,7 +294,6 @@ func _missing_features(requires: Array) -> Array:
 		if not bool(feats.get(str(r), false)):
 			out.append(str(r))
 	return out
-
 
 # ============================================================
 # 热键

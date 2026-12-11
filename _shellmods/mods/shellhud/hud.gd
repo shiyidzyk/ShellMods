@@ -9,17 +9,17 @@ extends Node
 # 所有游戏内部访问都通过 BuckshotAPI，本文件不出现游戏节点名与字段名
 # ============================================================
 
-const MOD_ID := "shellhud"
-const MOD_VERSION := "1.1.0"
-const HOTKEYS := [KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F]
-const CFG_NAME := "shell_hud_config.cfg"
-const TESTED_GAME := "2.2.0.6"
-const TESTED_ENGINE := "4.1.1"
+const MOD_ID = "shellhud"
+const MOD_VERSION = "1.1.0"
+const HOTKEYS = [KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F]
+const CFG_NAME = "shell_hud_config.cfg"
+const TESTED_GAME = "2.2.0.6"
+const TESTED_ENGINE = "4.1.1"
 var data_dir: String = "user://"
 
 enum Mode { OFF = 0, PROB = 1, NEXT = 2, FULL = 3 }
 
-const L10N := {
+const L10N = {
 	"EN": {
 		"l": "LIVE", "b": "BLANK",
 		"head": "CHAMBER  LIVE %d  BLANK %d  (%d)",
@@ -278,7 +278,7 @@ const L10N := {
 	},
 }
 
-const MP_NOPE := {
+const MP_NOPE = {
 	"EN": "MULTIPLAYER: THE GAME HIDES THE CHAMBER ORDER",
 	"ZHS": "多人对局看不到弹序：游戏本身不发给客机",
 	"ZHT": "多人對局看不到彈序：遊戲本身不發給客機",
@@ -297,7 +297,7 @@ const MP_NOPE := {
 	"EE": "MITMEMÄNGUS PEIDAB MÄNG JÄRJEKORRA",
 }
 
-const MP_UNK := {
+const MP_UNK = {
 	"EN": "UNKNOWN", "ZHS": "未知", "ZHT": "未知",
 	"JA": "不明", "KO": "알 수 없음",
 	"RU": "НЕИЗВЕСТНО", "UA": "НЕВІДОМО", "PL": "NIEZNANE",
@@ -306,7 +306,7 @@ const MP_UNK := {
 	"PT": "DESCONHECIDO", "TR": "BİLİNMİYOR", "EE": "TEADMATA",
 }
 
-const MP_CUM := {
+const MP_CUM = {
 	"EN": "SHOT %dL/%dB   YOU HIT %d   OPP HIT %d   INV %d   BEER %d",
 	"ZHS": "已打 实%d/空%d　你挨 %d　对手挨 %d　逆变 %d　啤酒 %d",
 	"ZHT": "已打 實%d/空%d　你挨 %d　對手挨 %d　逆變 %d　啤酒 %d",
@@ -325,7 +325,7 @@ const MP_CUM := {
 	"EE": "LASK %dP/%dT   SINA %d   VASTANE %d   INV %d   ÕLU %d",
 }
 
-const MP_UNSUP := {
+const MP_UNSUP = {
 	"EN": "GAME STRUCTURE CHANGED - HUD MAY FAIL (BUILT FOR v%s)",
 	"ZHS": "游戏结构已变，HUD 可能失效（适配 v%s）",
 	"ZHT": "遊戲結構已變，HUD 可能失效（適配 v%s）",
@@ -453,9 +453,9 @@ func _now() -> float:
 func _resolve_data_dir() -> String:
 	var s = get_script()
 	if s != null:
-		var p := str(s.resource_path)
+		var p = str(s.resource_path)
 		if p != "":
-			var d := p.get_base_dir()
+			var d = p.get_base_dir()
 			if d != "" and not d.begins_with("res://") and not d.begins_with("user://"):
 				return d
 	return "user://"
@@ -467,7 +467,7 @@ func _cfg_path() -> String:
 
 # ---------------- 配置 ----------------
 func _load_cfg() -> void:
-	var cf := ConfigFile.new()
+	var cf = ConfigFile.new()
 	if cf.load(_cfg_path()) == OK:
 		mode = int(cf.get_value("hud", "mode", Mode.PROB))
 		if mode < 0 or mode > 3:
@@ -478,7 +478,7 @@ func _load_cfg() -> void:
 
 
 func _save_cfg() -> void:
-	var cf := ConfigFile.new()
+	var cf = ConfigFile.new()
 	cf.set_value("hud", "mode", mode)
 	cf.save(_cfg_path())
 
@@ -489,17 +489,17 @@ func _font() -> Font:
 		return hud_font
 	if _now() >= font_cd:
 		font_cd = _now() + 1.5
-		var tf := _theme_font_from_tree()
+		var tf = _theme_font_from_tree()
 		if tf != null:
 			hud_font = tf
 			_log("font: game theme font")
 			return hud_font
-		var pf := _load_pack_font()
+		var pf = _load_pack_font()
 		if pf != null:
 			hud_font = pf
 			_log("font: pack Noto")
 			return hud_font
-		var sf := _load_system_font()
+		var sf = _load_system_font()
 		if sf != null:
 			hud_font = sf
 			_log("font: system font")
@@ -534,7 +534,7 @@ func _sample_chars() -> Array:
 
 
 func _load_pack_font() -> Font:
-	var paths := []
+	var paths = []
 	match lang_code:
 		"ZHT":
 			paths.append("res://fonts/fonts language/NotoSansTC-Regular_traditional chinese_new.ttf")
@@ -556,7 +556,7 @@ func _load_pack_font() -> Font:
 func _load_system_font() -> Font:
 	for p in ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyhl.ttc", "C:/Windows/Fonts/simhei.ttf", "C:/Windows/Fonts/segoeui.ttf"]:
 		if FileAccess.file_exists(p):
-			var ff := FontFile.new()
+			var ff = FontFile.new()
 			if ff.load_dynamic_font(p) == OK and _font_ok(ff):
 				return ff
 	return null
@@ -565,17 +565,17 @@ func _load_system_font() -> Font:
 func _theme_font_from_tree() -> Font:
 	if get_tree() == null:
 		return null
-	var stack := [get_tree().root]
-	var guard := 0
+	var stack = [get_tree().root]
+	var guard = 0
 	while stack.size() > 0 and guard < 4000:
 		guard += 1
 		var n: Node = stack.pop_back()
 		if n is Control:
-			var c := n as Control
-			var f := c.get_theme_font("font")
+			var c = n as Control
+			var f = c.get_theme_font("font")
 			if _font_ok(f):
 				return f
-			var f2 := c.get_theme_font("normal_font")
+			var f2 = c.get_theme_font("normal_font")
 			if _font_ok(f2):
 				return f2
 		for ch in n.get_children():
@@ -585,12 +585,12 @@ func _theme_font_from_tree() -> Font:
 
 # ---------------- 语言 ----------------
 func _sync_lang() -> void:
-	var lc := ""
+	var lc = ""
 	if TranslationServer != null:
 		lc = str(TranslationServer.get_locale()).to_upper().strip_edges()
 	if lc == "":
 		lc = "EN"
-	var canon := _canon_locale(lc)
+	var canon = _canon_locale(lc)
 	if canon == lang_code:
 		return
 	lang_code = canon
@@ -657,14 +657,14 @@ func _build_ui() -> void:
 	layer = CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
-	var p := HudPainter.new()
+	var p = HudPainter.new()
 	p.host = self
 	layer.add_child(p)
 	canvas = p
 
 
 func _draw_text(ci: CanvasItem, pos: Vector2, text: String, fs: int, col: Color) -> void:
-	var f := _font()
+	var f = _font()
 	if f == null:
 		return
 	for o in [Vector2(-0.8, 0), Vector2(0.8, 0), Vector2(0, -0.8), Vector2(0, 0.8)]:
@@ -673,59 +673,59 @@ func _draw_text(ci: CanvasItem, pos: Vector2, text: String, fs: int, col: Color)
 
 
 func _draw_text_center(ci: CanvasItem, y: float, text: String, fs: int, col: Color) -> void:
-	var f := _font()
+	var f = _font()
 	if f == null:
 		return
-	var vs := get_viewport().get_visible_rect().size
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var vs = get_viewport().get_visible_rect().size
+	var w = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	_draw_text(ci, Vector2((vs.x - w) * 0.5, y), text, fs, col)
 
 
 func _text_w(text: String, fs: int) -> float:
-	var f := _font()
+	var f = _font()
 	if f == null or text == "":
 		return 0.0
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
-const FS_HEAD := 12
-const FS_REV := 11
-const FS_CUM := 10
-const SQ := 11.0
-const SQ_STEP := 15.0
-const PAD := 5.0
-const GAP := 2.0
-const MARGIN_X := 10.0
-const MARGIN_BOTTOM := 8.0
+const FS_HEAD = 12
+const FS_REV = 11
+const FS_CUM = 10
+const SQ = 11.0
+const SQ_STEP = 15.0
+const PAD = 5.0
+const GAP = 2.0
+const MARGIN_X = 10.0
+const MARGIN_BOTTOM = 8.0
 
 
 func paint(ci: CanvasItem) -> void:
-	var vs := get_viewport().get_visible_rect().size
-	var rev_h := (SQ + 2.0) if hud_reveal_squares else float(FS_REV)
-	var total := float(FS_HEAD) + GAP + rev_h + GAP + float(FS_CUM)
+	var vs = get_viewport().get_visible_rect().size
+	var rev_h = (SQ + 2.0) if hud_reveal_squares else float(FS_REV)
+	var total = float(FS_HEAD) + GAP + rev_h + GAP + float(FS_CUM)
 
-	var w_head := _text_w(hud_head, FS_HEAD)
-	var w_rev := 0.0
+	var w_head = _text_w(hud_head, FS_HEAD)
+	var w_rev = 0.0
 	if hud_reveal_squares and hud_sq.size() > 0:
 		w_rev = float(hud_sq.size()) * SQ_STEP
 		if hud_reveal_suffix != "":
 			w_rev += 8.0 + _text_w(hud_reveal_suffix, FS_REV)
 	elif hud_reveal_text != "":
 		w_rev = _text_w(hud_reveal_text, FS_REV)
-	var w_cum := _text_w(hud_cum, FS_CUM)
-	var w := max(max(w_head, w_rev), w_cum)
+	var w_cum = _text_w(hud_cum, FS_CUM)
+	var w = max(max(w_head, w_rev), w_cum)
 
-	var x := MARGIN_X + PAD
-	var top := vs.y - MARGIN_BOTTOM - PAD - total
+	var x = MARGIN_X + PAD
+	var top = vs.y - MARGIN_BOTTOM - PAD - total
 
 	ci.draw_rect(Rect2(x - PAD, top - PAD, w + PAD * 2.0, total + PAD * 2.0), Color(0.0, 0.0, 0.0, 0.24), true)
 
-	var y := top + float(FS_HEAD)
+	var y = top + float(FS_HEAD)
 	_draw_text(ci, Vector2(x, y), hud_head, FS_HEAD, Color(0.93, 0.93, 0.88))
 	y += GAP
 
 	if hud_reveal_squares and hud_sq.size() > 0:
-		var used := _draw_squares(ci, Vector2(x, y + 1.0), hud_sq)
+		var used = _draw_squares(ci, Vector2(x, y + 1.0), hud_sq)
 		if hud_reveal_suffix != "":
 			_draw_text(ci, Vector2(x + used + 8.0, y + SQ), hud_reveal_suffix, FS_REV, Color(0.80, 0.85, 0.95))
 		y += SQ + 2.0
@@ -741,11 +741,11 @@ func paint(ci: CanvasItem) -> void:
 
 
 func _draw_squares(ci: CanvasItem, pos: Vector2, arr: Array) -> float:
-	var s := SQ
-	var step := SQ_STEP
+	var s = SQ
+	var step = SQ_STEP
 	for i in range(arr.size()):
-		var x := pos.x + float(i) * step
-		var t := str(arr[i])
+		var x = pos.x + float(i) * step
+		var t = str(arr[i])
 		if t == "live":
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.55, 0.95, 0.50), true)
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.85, 1.0, 0.82, 0.9), false, 1.0)
@@ -766,18 +766,11 @@ func _probe_structure() -> void:
 	if _now() < struct_probe_cd:
 		return
 	struct_probe_cd = _now() + 2.0
-	var reason := ""
-	if not api.ready() and not api.is_multiplayer():
-		var beacon := false
-		for n in get_tree().root.get_children():
-			if str(n.name).to_lower().find("round") >= 0:
-				beacon = true
-		if beacon:
-			reason = "RoundManager unusable"
-	elif api.is_multiplayer() and not api.feature("mp_read"):
+	var reason = ""
+	if api.is_multiplayer() and not api.feature("mp_read"):
 		reason = "multiplayer sequence data missing"
 	elif api.ready() and not api.is_multiplayer() and not api.feature("shell"):
-			reason = "ShellSpawner.sequenceArray missing"
+		reason = "ShellSpawner.sequenceArray missing"
 	if reason == "":
 		struct_strikes = 0
 		return
@@ -893,7 +886,7 @@ func _process(delta: float) -> void:
 	diag_timer -= delta
 	if diag_timer <= 0.0:
 		diag_timer = 2.0
-		var sn := "-"
+		var sn = "-"
 		if get_tree().current_scene != null:
 			sn = str(get_tree().current_scene.name)
 		_log("diag scene=%s hp=%d hd=%d seq=%d hudvis=%s" % [
@@ -916,14 +909,14 @@ func _mp_frame(delta: float) -> void:
 		was_in_match = false
 		_set_visible(false)
 		return
-	var vis := api.mp_sequence_visible()
+	var vis = api.mp_sequence_visible()
 	if vis.size() == 0:
 		mp_ready = false
 		was_in_match = false
 		_set_visible(false)
 		return
 
-	var sig := str(vis)
+	var sig = str(vis)
 	if sig != mp_sig:
 		mp_sig = sig
 		_mp_new_round(vis)
@@ -943,8 +936,8 @@ func _mp_props_refresh(delta: float) -> Array:
 
 
 func _mp_new_round(vis: Array) -> void:
-	var live := 0
-	var blank := 0
+	var live = 0
+	var blank = 0
 	for s in vis:
 		if str(s) == "live":
 			live += 1
@@ -961,33 +954,33 @@ func _mp_new_round(vis: Array) -> void:
 	mp_last_shell = api.mp_shooter_shell()
 	mp_health.clear()
 	mp_items.clear()
-	var ridx := api.mp_round_index()
+	var ridx = api.mp_round_index()
 	if ridx == 0 and ridx != mp_round_idx:
 		_reset_cum()
 	mp_round_idx = ridx
 	for p in _mp_props_refresh(1.0):
-		var st := api.mp_prop_state(p)
-		var sk := int(st.get("socket", -1))
+		var st = api.mp_prop_state(p)
+		var sk = int(st.get("socket", -1))
 		mp_health[sk] = int(st.get("hp", 0))
 		mp_items[sk] = int(st.get("items_used", 0))
 	_log("mp round %d seq=%d live=%d blank=%d" % [ridx, vis.size(), live, blank])
 
 
 func _mp_collect(delta: float) -> void:
-	var props := _mp_props_refresh(delta)
-	var inh := api.mp_sequence_in_shotgun()
+	var props = _mp_props_refresh(delta)
+	var inh = api.mp_sequence_in_shotgun()
 	var is_host: bool = inh.size() > 0
 
 	for p in props:
-		var st := api.mp_prop_state(p)
-		var sk := int(st.get("socket", -1))
-		var used := int(st.get("items_used", 0))
-		var prev_n := int(mp_items.get(sk, used))
+		var st = api.mp_prop_state(p)
+		var sk = int(st.get("socket", -1))
+		var used = int(st.get("items_used", 0))
+		var prev_n = int(mp_items.get(sk, used))
 		mp_items[sk] = used
 		if used <= prev_n:
 			continue
-		var kind := api.mp_item_kind(p)
-		var s0 := api.mp_shell_to_eject()
+		var kind = api.mp_item_kind(p)
+		var s0 = api.mp_shell_to_eject()
 		if is_host:
 			# 房主：弹序直接读，只有啤酒需要单独标记，否则会被算成射击
 			if kind == "beer":
@@ -1009,7 +1002,7 @@ func _mp_collect(delta: float) -> void:
 			elif kind == "beer":
 				_mp_consume(s0, true)
 			elif kind == "phone":
-				var ph := api.mp_phone()
+				var ph = api.mp_phone()
 				_mp_know(int(ph[0]) - 1, str(ph[1]))
 
 	if is_host:
@@ -1019,7 +1012,7 @@ func _mp_collect(delta: float) -> void:
 		v_live = 0
 		v_blank = 0
 		for s in inh:
-			var t := str(s)
+			var t = str(s)
 			v_seq.append(t)
 			if t == "live":
 				v_live += 1
@@ -1027,13 +1020,13 @@ func _mp_collect(delta: float) -> void:
 				v_blank += 1
 		v_total = v_seq.size()
 		if prev.size() > v_seq.size():
-			var beer := _now() <= mp_beer_pending
+			var beer = _now() <= mp_beer_pending
 			if beer:
 				mp_beer_pending = 0.0
 			for i in range(prev.size() - v_seq.size()):
 				if beer:
 					continue
-				var t2 := str(prev[i]) if i < prev.size() else "blank"
+				var t2 = str(prev[i]) if i < prev.size() else "blank"
 				if t2 == "live":
 					cum_live += 1
 				elif t2 == "blank":
@@ -1047,10 +1040,10 @@ func _mp_collect(delta: float) -> void:
 		mp_order = false
 		mp_host_seq = []
 		v_seq = []
-		var lo := api.mp_length_on_outcome()
-		var sh := api.mp_shooter_shell()
-		var lo_changed := lo != mp_outcome
-		var sh_changed := sh != mp_last_shell
+		var lo = api.mp_length_on_outcome()
+		var sh = api.mp_shooter_shell()
+		var lo_changed = lo != mp_outcome
+		var sh_changed = sh != mp_last_shell
 		if lo_changed or sh_changed:
 			mp_outcome = lo
 			mp_last_shell = sh
@@ -1068,12 +1061,12 @@ func _mp_collect(delta: float) -> void:
 				mp_known[0] = ""
 
 	for p in props:
-		var st2 := api.mp_prop_state(p)
-		var sk2 := int(st2.get("socket", -1))
-		var hpv := int(st2.get("hp", -1))
+		var st2 = api.mp_prop_state(p)
+		var sk2 = int(st2.get("socket", -1))
+		var hpv = int(st2.get("hp", -1))
 		if hpv < 0:
 			continue
-		var ph := int(mp_health.get(sk2, hpv))
+		var ph = int(mp_health.get(sk2, hpv))
 		if hpv < ph:
 			if sk2 == _mp_me_socket():
 				cum_you += 1
@@ -1120,7 +1113,7 @@ func _mp_consume(kind: String, beer: bool) -> void:
 
 func _mp_me_socket() -> int:
 	for p in mp_props:
-		var st := api.mp_prop_state(p)
+		var st = api.mp_prop_state(p)
 		if bool(st.get("active", false)):
 			return int(st.get("socket", -1))
 	return -1
@@ -1133,13 +1126,13 @@ func _refresh_ui_mp() -> void:
 
 # ---------------- 单机采集 ----------------
 func _poll_shells() -> void:
-	var seq := api.shell_types()
-	var n := seq.size()
+	var seq = api.shell_types()
+	var n = seq.size()
 
 	if n < prev_seq.size():
-		var removed := prev_seq.size() - n
+		var removed = prev_seq.size() - n
 		for i in range(removed):
-			var t := "blank"
+			var t = "blank"
 			if i < prev_seq.size():
 				t = str(prev_seq[i])
 			_on_consumed(t)
@@ -1152,7 +1145,7 @@ func _poll_shells() -> void:
 
 
 func _on_consumed(kind: String) -> void:
-	var is_beer := false
+	var is_beer = false
 	if _now() <= beer_pending_until:
 		is_beer = true
 		beer_pending_until = 0.0
@@ -1169,13 +1162,13 @@ func _on_consumed(kind: String) -> void:
 
 
 func _poll_health() -> void:
-	var cur := api.beer_drank()
+	var cur = api.beer_drank()
 	if cur > prev_beer_ml:
 		beer_pending_until = _now() + 8.0
 	prev_beer_ml = cur
 
-	var hp := api.hp(api.SIDE_PLAYER)
-	var hd := api.hp(api.SIDE_DEALER)
+	var hp = api.hp(api.SIDE_PLAYER)
+	var hd = api.hp(api.SIDE_DEALER)
 	if prev_hp >= 0 and hp < prev_hp:
 		cum_you += 1
 	if prev_hd >= 0 and hd < prev_hd:
@@ -1191,8 +1184,8 @@ func _set_visible(v: bool) -> void:
 
 
 func _refresh_ui() -> void:
-	var hp := api.hp(api.SIDE_PLAYER)
-	var hd := api.hp(api.SIDE_DEALER)
+	var hp = api.hp(api.SIDE_PLAYER)
+	var hd = api.hp(api.SIDE_DEALER)
 
 	if hp <= 0 and hd <= 0:
 		was_in_match = false
@@ -1204,13 +1197,13 @@ func _refresh_ui() -> void:
 		_log("new match start")
 
 	_set_visible(true)
-	var seq := api.shell_types()
+	var seq = api.shell_types()
 	v_live = 0
 	v_blank = 0
 	v_total = seq.size()
 	v_seq = []
 	for s in seq:
-		var t := str(s)
+		var t = str(s)
 		v_seq.append(t)
 		if t == "live":
 			v_live += 1
@@ -1220,20 +1213,20 @@ func _refresh_ui() -> void:
 
 
 func _build_hud() -> void:
-	var live := v_live
-	var blank := v_blank
-	var total := v_total
+	var live = v_live
+	var blank = v_blank
+	var total = v_total
 	var seq: Array = v_seq
-	var order_ok := false
+	var order_ok = false
 	if mp_mode:
 		order_ok = mp_order or mp_known.size() > 0
 	else:
 		order_ok = seq.size() > 0
-	var eff := mode
+	var eff = mode
 	if not order_ok and (eff == Mode.NEXT or eff == Mode.FULL):
 		eff = Mode.PROB
 
-	var head := str(L["head"]) % [live, blank, total]
+	var head = str(L["head"]) % [live, blank, total]
 
 	hud_reveal_text = ""
 	hud_reveal_suffix = ""
@@ -1249,7 +1242,7 @@ func _build_hud() -> void:
 				hud_reveal_text = str(L["empty_next"])
 		Mode.NEXT:
 			if mp_mode and not mp_order:
-				var k0 := str(mp_known[0]) if mp_known.size() > 0 else ""
+				var k0 = str(mp_known[0]) if mp_known.size() > 0 else ""
 				if k0 != "":
 					hud_reveal_text = str(L["next"]) % _shell_name(k0)
 				else:
@@ -1270,16 +1263,16 @@ func _build_hud() -> void:
 			if mp_mode and not mp_order:
 				if mp_known.size() > 0:
 					hud_reveal_squares = true
-					var kc := []
+					var kc = []
 					for i in range(mp_known.size()):
-						var kv := str(mp_known[i])
+						var kv = str(mp_known[i])
 						kc.append(kv if kv != "" else "?")
 					hud_sq = kc
 				else:
 					hud_reveal_text = str(L["empty_ord"])
 			elif total > 0:
 				hud_reveal_squares = true
-				var copy := []
+				var copy = []
 				for i in range(seq.size()):
 					copy.append(str(seq[i]))
 				hud_sq = copy
@@ -1296,7 +1289,7 @@ func _build_hud() -> void:
 		hud_reveal_text = str(L["empty_next"])
 
 	hud_head = head
-	var cum_fmt := str(L["cum_mp"] if mp_mode else L["cum"])
+	var cum_fmt = str(L["cum_mp"] if mp_mode else L["cum"])
 	hud_cum = cum_fmt % [cum_live, cum_blank, cum_you, cum_dealer, cum_inv, cum_beer]
 
 	if _now() <= toast_until:
@@ -1362,14 +1355,14 @@ func _toggle_hud() -> void:
 
 
 func _cycle_mode() -> void:
-	var next := (mode + 1) % 4
+	var next = (mode + 1) % 4
 	_set_mode(next)
 
 
 func _set_mode(m: int) -> void:
 	mode = m
 	_save_cfg()
-	var hint := ""
+	var hint = ""
 	if mode == Mode.FULL:
 		hint = "　" + str(L["hint_full"])
 	elif mode == Mode.NEXT:

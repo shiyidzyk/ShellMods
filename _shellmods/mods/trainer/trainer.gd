@@ -7,26 +7,26 @@
 
 extends Node
 
-const MOD_ID := "trainer"
-const VERSION := "0.2.0"
-const HOTKEYS := [KEY_F1]
+const MOD_ID = "trainer"
+const VERSION = "0.2.0"
+const HOTKEYS = [KEY_F1]
 
-const PW := 276.0
-const PH := 344.0
-const X0 := 10.0
-const X1 := 266.0
-const W := 256.0
+const PW = 276.0
+const PH = 344.0
+const X0 = 10.0
+const X1 = 266.0
+const W = 256.0
 
-const C_BG := Color(0.055, 0.065, 0.062, 0.90)
-const C_BG2 := Color(0.10, 0.12, 0.115, 0.95)
-const C_LINE := Color(0.26, 0.30, 0.28, 0.85)
-const C_TXT := Color(0.88, 0.905, 0.875, 1.0)
-const C_DIM := Color(0.55, 0.60, 0.56, 1.0)
-const C_ACC := Color(0.58, 0.96, 0.52, 1.0)
-const C_DAN := Color(0.96, 0.44, 0.38, 1.0)
-const C_WARN := Color(0.98, 0.78, 0.32, 1.0)
+const C_BG = Color(0.055, 0.065, 0.062, 0.90)
+const C_BG2 = Color(0.10, 0.12, 0.115, 0.95)
+const C_LINE = Color(0.26, 0.30, 0.28, 0.85)
+const C_TXT = Color(0.88, 0.905, 0.875, 1.0)
+const C_DIM = Color(0.55, 0.60, 0.56, 1.0)
+const C_ACC = Color(0.58, 0.96, 0.52, 1.0)
+const C_DAN = Color(0.96, 0.44, 0.38, 1.0)
+const C_WARN = Color(0.98, 0.78, 0.32, 1.0)
 
-const L10N := {
+const L10N = {
 	"EN": ["ShellHUD Trainer", "HP", "You", "Dealer", "Max", "Zero", "Kill", "Lock",
 		"Chamber", "All live", "All blank", "Pos", "Sync known", "Items",
 		"F1 close · 1-8 flip", "Grid full", "Not connected", "MP not supported",
@@ -90,7 +90,7 @@ const L10N := {
 }
 
 # [交互 id, 翻译 key(桌面显示名), 中文兜底]
-const ITEMS := [
+const ITEMS = [
 	["cigarettes", "CIGARETTE", "香烟"],
 	["beer", "BEER", "啤酒"],
 	["handsaw", "HANDSAW", "手锯"],
@@ -107,23 +107,23 @@ enum { K_NORMAL, K_ON, K_DANGER, K_OFF }
 var core = null
 var api = null
 
-var open := false
+var open = false
 var ctl: Control = null
 var ctl_layer: CanvasLayer = null
 var font: Font = null
 var hits: Array = []
-var mouse_local := Vector2(-9999, -9999)
+var mouse_local = Vector2(-9999, -9999)
 
-var shell_pos := 0
-var sync_ai := true
+var shell_pos = 0
+var sync_ai = true
 
-var toast_txt := ""
-var toast_t := 0.0
-var kill_cd := 0.0
+var toast_txt = ""
+var toast_t = 0.0
+var kill_cd = 0.0
 
-var lang_code := ""
+var lang_code = ""
 var L: Array = L10N["EN"]
-var _was_attached := false
+var _was_attached = false
 
 
 func _ready() -> void:
@@ -171,7 +171,7 @@ class PanelView extends Control:
 
 func _get_font() -> Font:
 	if font == null:
-		var f := SystemFont.new()
+		var f = SystemFont.new()
 		f.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI",
 			"Noto Sans CJK SC", "Arial", "sans-serif"])
 		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -181,7 +181,7 @@ func _get_font() -> Font:
 
 # ---------------- 语言 ----------------
 func _canon(lc: String) -> String:
-	var s := lc.replace("-", "_").to_upper()
+	var s = lc.replace("-", "_").to_upper()
 	if L10N.has(s):
 		return s
 	if s.begins_with("ZH"):
@@ -192,7 +192,7 @@ func _canon(lc: String) -> String:
 		return "ES"
 	if s.begins_with("PT"):
 		return "PT"
-	var head := s.substr(0, 2)
+	var head = s.substr(0, 2)
 	match head:
 		"JA": return "JA"
 		"KO": return "KO"
@@ -210,7 +210,7 @@ func _canon(lc: String) -> String:
 
 
 func _sync_lang() -> void:
-	var code := _canon(str(TranslationServer.get_locale()))
+	var code = _canon(str(TranslationServer.get_locale()))
 	if code != lang_code:
 		lang_code = code
 		L = L10N.get(code, L10N["EN"])
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 
 
 func _layout_panel() -> void:
-	var vs := get_viewport().get_visible_rect().size
+	var vs = get_viewport().get_visible_rect().size
 	ctl.position = Vector2(vs.x - PW - 12.0, 12.0)
 	ctl.size = Vector2(PW, PH)
 
@@ -265,7 +265,7 @@ func _seq() -> Array:
 
 # ---------------- 弹仓 ----------------
 func _flip(i: int) -> void:
-	var kind := api.shell_flip(i) if api != null else ""
+	var kind = api.shell_flip(i) if api != null else ""
 	if kind == "":
 		return
 	if sync_ai:
@@ -276,7 +276,7 @@ func _flip(i: int) -> void:
 func _set_all(kind: String) -> void:
 	if api == null:
 		return
-	var n := api.shell_set_all(kind)
+	var n = api.shell_set_all(kind)
 	if n < 0:
 		return
 	if sync_ai:
@@ -332,7 +332,7 @@ func _give_item(name: String) -> void:
 func _use_item(name: String) -> void:
 	if api == null:
 		return
-	var seq := _seq()
+	var seq = _seq()
 	match name:
 		"cigarettes":
 			if not api.trigger_item(name):
@@ -364,7 +364,7 @@ func _use_item(name: String) -> void:
 			if seq.size() < 2:
 				_toast(_tr(17), 1.5)
 				return
-			var p := randi_range(1, seq.size() - 1)
+			var p = randi_range(1, seq.size() - 1)
 			_toast("%d: %s" % [p + 1, str(seq[p])], 3.0)
 		"inverter":
 			if seq.size() > 0:
@@ -381,14 +381,14 @@ func _txt(ci, pos: Vector2, s: String, fs: int, col: Color) -> void:
 
 
 func _txt_r(ci, right_x: float, y: float, s: String, fs: int, col: Color) -> void:
-	var w := _get_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w = _get_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	_txt(ci, Vector2(right_x - w, y), s, fs, col)
 
 
 func _button(ci, x: float, y: float, w: float, h: float, label: String, kind: int, act: String, arg) -> void:
-	var r := Rect2(x, y, w, h)
-	var bg := C_BG2
-	var fg := C_TXT
+	var r = Rect2(x, y, w, h)
+	var bg = C_BG2
+	var fg = C_TXT
 	match kind:
 		K_ON:
 			bg = Color(0.10, 0.24, 0.12, 0.95)
@@ -403,20 +403,20 @@ func _button(ci, x: float, y: float, w: float, h: float, label: String, kind: in
 		bg = bg.lightened(0.18)
 	ci.draw_rect(r, bg, true)
 	ci.draw_rect(r, C_LINE, false, 1.0)
-	var fs := 10
-	var fnt := _get_font()
-	var sz := fnt.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var fs = 10
+	var fnt = _get_font()
+	var sz = fnt.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	if sz.x > w - 6.0:
 		fs = 9
 		sz = fnt.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	if sz.x > w - 6.0:
-		var cut := label
+		var cut = label
 		while cut.length() > 1 and fnt.get_string_size(cut + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 6.0:
 			cut = cut.substr(0, cut.length() - 1)
 		label = cut + ".."
 		sz = fnt.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	var tx := x + (w - sz.x) * 0.5
-	var ty := y + h * 0.5 + fs * 0.36
+	var tx = x + (w - sz.x) * 0.5
+	var ty = y + h * 0.5 + fs * 0.36
 	_txt(ci, Vector2(max(x + 2.0, tx), ty), label, fs, fg)
 	hits.append({"r": r, "a": act, "g": arg})
 
@@ -433,12 +433,12 @@ func _paint(ci) -> void:
 	var attached: bool = api != null and api.ready()
 	if not attached:
 		var is_mp: bool = api != null and api.is_multiplayer()
-		var msg := _tr(17) if is_mp else _tr(16)
+		var msg = _tr(17) if is_mp else _tr(16)
 		_txt(ci, Vector2(X0, 60), msg, 11, C_WARN)
 		_txt(ci, Vector2(X0, 82), "waiting for RoundManager…", 9, C_DIM)
 		return
 
-	var y := 34.0
+	var y = 34.0
 	ci.draw_line(Vector2(X0, y), Vector2(X1, y), C_LINE, 1.0)
 
 	y = 50.0
@@ -451,7 +451,7 @@ func _paint(ci) -> void:
 	_hp_row(ci, 62.0, api.SIDE_PLAYER, _tr(2), lp)
 	_hp_row(ci, 84.0, api.SIDE_DEALER, _tr(3), ld)
 
-	var by := 106.0
+	var by = 106.0
 	_button(ci, X0, by, 84, 18, _tr(4), K_NORMAL, "max", api.SIDE_PLAYER)
 	_button(ci, X0 + 86, by, 84, 18, _tr(5), K_NORMAL, "zero", api.SIDE_DEALER)
 	_button(ci, X0 + 172, by, 84, 18, _tr(6), K_DANGER, "kill", "")
@@ -463,16 +463,16 @@ func _paint(ci) -> void:
 		K_ON if ld else K_NORMAL, "lock", api.SIDE_DEALER)
 
 	ci.draw_line(Vector2(X0, 152), Vector2(X1, 152), C_LINE, 1.0)
-	var seq := _seq()
+	var seq = _seq()
 	_txt(ci, Vector2(X0, 168), _tr(8), 9, C_DIM)
 	_txt_r(ci, X1, 168, "%d" % seq.size(), 9, C_DIM)
 
-	var sx := X0
-	var sy := 174.0
-	var sz := 18.0
+	var sx = X0
+	var sy = 174.0
+	var sz = 18.0
 	for i in range(seq.size()):
-		var r := Rect2(sx + i * (sz + 3.0), sy, sz, sz)
-		var live := str(seq[i]) == "live"
+		var r = Rect2(sx + i * (sz + 3.0), sy, sz, sz)
+		var live = str(seq[i]) == "live"
 		ci.draw_rect(r, Color(0.14, 0.12, 0.10, 1.0) if live else Color(0.09, 0.10, 0.10, 1.0), true)
 		ci.draw_rect(r, C_DAN if live else C_DIM, false, 1.0)
 		if live:
@@ -498,10 +498,10 @@ func _paint(ci) -> void:
 	_txt_r(ci, X1, 260, "LMB / RMB", 9, C_DIM)
 
 	for i in range(ITEMS.size()):
-		var col := i % 3
-		var row := i / 3
-		var bx := X0 + col * 87.0
-		var byy := 266.0 + row * 21.0
+		var col = i % 3
+		var row = i / 3
+		var bx = X0 + col * 87.0
+		var byy = 266.0 + row * 21.0
 		_button(ci, bx, byy, 82, 19, _label_for_item(i), K_NORMAL, "give", ITEMS[i][0])
 
 	if toast_t > 0.0:
@@ -511,7 +511,7 @@ func _paint(ci) -> void:
 
 
 func _hp_row(ci, y: float, who: String, name: String, locked: bool) -> void:
-	var v := _hp(who)
+	var v = _hp(who)
 	_txt(ci, Vector2(X0, y + 4), name, 10, C_ACC if locked else C_TXT)
 	_txt(ci, Vector2(X0 + 84, y + 4), str(v), 13, C_ACC if locked else C_TXT)
 	_txt(ci, Vector2(X0 + 112, y + 4), "/ " + str(_max_hp()), 9, C_DIM)
@@ -522,8 +522,8 @@ func _hp_row(ci, y: float, who: String, name: String, locked: bool) -> void:
 func _label_for_item(i: int) -> String:
 	# 桌面提示用的是场景里 PickupIndicator.itemName（如 CIGARETTE），它本身就是翻译 key；
 	# 面板是自绘文本不会自动翻，所以显式取一次。
-	var key := str(ITEMS[i][1])
-	var t := tr(key)
+	var key = str(ITEMS[i][1])
+	var t = tr(key)
 	if t != key:
 		return t
 	if lang_code == "ZHS" or lang_code == "ZHT":
@@ -538,7 +538,7 @@ func _on_gui(e) -> void:
 		for h in hits:
 			var r: Rect2 = h["r"]
 			if r.has_point(p):
-				var act := str(h["a"])
+				var act = str(h["a"])
 				if e.button_index == MOUSE_BUTTON_RIGHT:
 					if act == "give":
 						_use_item(str(h["g"]))
@@ -559,10 +559,10 @@ func _dispatch(act: String, arg) -> void:
 		"lock":
 			_toggle_lock(str(arg))
 		"hp":
-			var who := str(arg[0])
-			var d := int(arg[1])
-			var base := _hp(who)
-			var cap := 99 if Input.is_key_pressed(KEY_SHIFT) else _max_hp()
+			var who = str(arg[0])
+			var d = int(arg[1])
+			var base = _hp(who)
+			var cap = 99 if Input.is_key_pressed(KEY_SHIFT) else _max_hp()
 			_set_hp(who, clampi(base + d, 0, cap))
 		"flip":
 			shell_pos = int(arg)
@@ -570,11 +570,11 @@ func _dispatch(act: String, arg) -> void:
 		"all":
 			_set_all(str(arg))
 		"pos":
-			var n := _seq().size()
+			var n = _seq().size()
 			if n > 0:
 				shell_pos = clampi(shell_pos + int(arg), 0, n - 1)
 		"flipsel":
-			var n2 := _seq().size()
+			var n2 = _seq().size()
 			if n2 > 0:
 				shell_pos = clampi(shell_pos, 0, n2 - 1)
 				_flip(shell_pos)
@@ -607,7 +607,7 @@ func _input(e) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if e.keycode >= KEY_1 and e.keycode <= KEY_8:
-		var i := int(e.keycode - KEY_1)
+		var i = int(e.keycode - KEY_1)
 		if i < _seq().size():
 			shell_pos = i
 			_flip(i)
