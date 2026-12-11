@@ -11,7 +11,7 @@ extends Node
 #   4. 统一日志（modcore.log）与本次会话快照（last_session.json）
 # ============================================================
 
-const CORE_VERSION := "1.0.0"
+const CORE_VERSION := "1.1.0"
 const API_VERSION := 1
 
 var base_dir := ""

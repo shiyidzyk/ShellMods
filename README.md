@@ -31,15 +31,15 @@ ShellMods/                        ← 这个仓库
 ├─ install.ps1 / .cmd             安装入口：拷贝 _shellmods + 维护 override.cfg 一行
 ├─ uninstall.ps1 / .cmd           卸载入口
 ├─ _shellmods/                    ← 整个会被拷进游戏目录
-│  ├─ core.gd                     ModCore 1.0.0，唯一 autoload
+│  ├─ core.gd                     ModCore 1.1.0，唯一 autoload
 │  ├─ api.gd                      BuckshotAPI v1，所有游戏内部名只在这里
 │  ├─ mods.json                   各 mod 的启用开关
 │  ├─ modcore.log                 统一日志
 │  ├─ last_session.json           上次运行快照（版本、能力、加载结果、热键冲突）
-│  ├─ manager/                    游戏外管理窗口（manager.cmd）
+│  ├─ manager/                    本地网页管理器（manager.cmd）
 │  └─ mods/
-│     ├─ shellhud/  hud.gd  + mod.json    1.1.0  弹仓 HUD
-│     └─ trainer/   trainer.gd + mod.json 0.2.0  修改器
+│     ├─ shellhud/  hud.gd  + mod.json + mod.api.json    1.1.0  弹仓 HUD
+│     └─ trainer/   trainer.gd + mod.json + mod.api.json 0.2.0  修改器
 └─ docs/
 ```
 
@@ -63,6 +63,7 @@ ShellMods/                        ← 这个仓库
 ```
 _shellmods/mods/mymod/
 ├─ mod.json
+├─ mod.api.json
 └─ mymod.gd
 ```
 
@@ -79,6 +80,17 @@ _shellmods/mods/mymod/
   "default_enabled": true
 }
 ```
+
+`mod.api.json`（声明文件，管理器只认这个）：
+
+```json
+{
+  "api": "shellmods",
+  "api_version": 1
+}
+```
+
+声明只是"我按 ShellMods API 写的"这句承诺，不做哈希、不做签名；能不能跑由游戏内日志和 `last_session.json` 判断。
 
 入口脚本就是一个 `Node`（`extends Node`）。ModCore 会 `load(entry).new()` 后挂到场景树，脚本里这样拿 API：
 
@@ -123,14 +135,19 @@ func _input(event: InputEvent) -> void:
 
 `features()` 返回的键：`health` `shell` `item` `stats` `mp_read` `turn` `camera`（`camera` 目前恒为 `false`，自由视角待办中）。
 
-## 管理器（游戏外）
+## 管理器（游戏外，本地网页）
 
-`_shellmods\manager\manager.cmd` —— PowerShell 5.1 + WinForms 单文件，零依赖：
+双击 `_shellmods\manager\manager.cmd`，会起一个**只监听 127.0.0.1** 的小服务（默认 `8787`，被占用就顺延到 `8800`），并打开浏览器：
 
-- 列出所有 mod，勾选即写 `mods.json`（下次启动生效）
-- 导入 / 删除 mod 文件夹
-- 安装 / 修复 / 卸载框架（只动 `override.cfg` 的 `ModCore` 行）
-- 读 `last_session.json` 显示上次的能力、加载失败原因、热键冲突
+- 列出所有 mod，开关即写 `mods.json`（下次启动游戏生效）
+- 拖入 zip 一键导入；只接受带 `mod.api.json` 声明的 mod（缺声明 → 未声明，`mod.json` 不全 → 损坏，没有 `mod.json` → 未知 mod，都不给导入，但仍在列表里标出来）
+- 删除 mod、安装 / 修复 / 卸载框架（只动 `override.cfg` 的 `ModCore` 行）
+- 读 `last_session.json` 显示上次能力、加载失败原因、热键冲突
+- 日志尾部 + 关键词过滤、启动游戏、打开目录
+
+安全：只绑回环；每次启动生成一次性 token，写操作必须带 `X-ModCore-Token`；服务常驻托盘，右键「退出」。重复双击 `manager.cmd` 只会再开一个浏览器页面。
+
+旧的 WinForms 窗口保留在 `manager-legacy.cmd`，作为备用。
 
 不做运行中实时联动（那需要进程间通信），也不做在线下载。
 
@@ -138,7 +155,7 @@ func _input(event: InputEvent) -> void:
 
 | 组件 | 版本 | 说明 |
 | --- | --- | --- |
-| ModCore | 1.0.0 | 框架本体，暂不对外发布 |
+| ModCore | 1.1.0 | 框架本体，暂不对外发布 |
 | API | 1 | `mod.json` 的 `api_version` 对齐这里 |
 | ShellHUD | 1.1.0 | 迁入框架，Nexus 现有页面更新 |
 | ShellHUD Trainer | 0.2.0 | 九项功能不变，全面走 API |

@@ -1,7 +1,7 @@
 {
-	"api_version": 1,
-	"mods": {
-		"shellhud": true,
-		"trainer": true
-	}
+    "api_version":  1,
+    "mods":  {
+                 "shellhud":  true,
+                 "trainer":  true
+             }
 }

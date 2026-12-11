@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>恶魔轮盘 Mod 管理器</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="shell">
+
+  <header class="top">
+    <div class="top-text">
+      <h1>恶魔轮盘 Mod 管理器</h1>
+      <p class="sub">ShellMods · ModCore <span id="coreVer">--</span> · API v1 · 端口 <span id="port">--</span></p>
+    </div>
+    <div id="framePill" class="pill pill-warn" role="status">正在读取状态…</div>
+  </header>
+
+  <section class="card" aria-labelledby="h-framework">
+    <div class="card-head">
+      <div>
+        <h2 id="h-framework">框架</h2>
+        <p class="hint" id="frameHint">正在检查 override.cfg…</p>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btnInstall">安装 / 修复</button>
+        <button type="button" class="btn" id="btnUninstall">卸载框架</button>
+      </div>
+    </div>
+    <div class="row-actions wrap">
+      <button type="button" class="btn btn-quiet" id="btnLaunch">启动游戏</button>
+      <button type="button" class="btn btn-quiet" id="btnOpenGame">打开游戏目录</button>
+      <button type="button" class="btn btn-quiet" id="btnOpenMods">打开 mods 目录</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-mods">
+    <div class="card-head">
+      <div>
+        <h2 id="h-mods">Mod</h2>
+        <p class="hint" id="modsHint">正在扫描 mods 目录…</p>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn" id="btnRefresh">刷新</button>
+      </div>
+    </div>
+    <ul class="mod-list" id="modList"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-import">
+    <div class="card-head">
+      <div>
+        <h2 id="h-import">导入</h2>
+        <p class="hint">只接受带 <code>mod.api.json</code> 声明并按 ShellMods API 开发的 mod。声明通过即导入，能不能正常跑由游戏内日志判断。</p>
+      </div>
+    </div>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入 mod 压缩包">
+      <p class="drop-title">把 .zip 拖到这里</p>
+      <p class="drop-sub">或点击选择文件 · 单包单 mod</p>
+      <input type="file" id="fileInput" accept=".zip" hidden>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-session">
+    <div class="card-head">
+      <div>
+        <h2 id="h-session">上次游戏运行</h2>
+        <p class="hint" id="sessionHint">读取 last_session.json…</p>
+      </div>
+    </div>
+    <div id="sessionBody" class="session"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-log">
+    <div class="card-head">
+      <div>
+        <h2 id="h-log">日志</h2>
+        <p class="hint" id="logHint">modcore.log</p>
+      </div>
+      <div class="row-actions">
+        <input type="search" id="logFilter" class="field" placeholder="过滤关键词" aria-label="过滤日志关键词">
+        <select id="logLines" class="field" aria-label="读取行数">
+          <option value="200">200 行</option>
+          <option value="500">500 行</option>
+          <option value="1000">1000 行</option>
+        </select>
+        <button type="button" class="btn" id="btnLog">读取</button>
+      </div>
+    </div>
+    <pre class="log" id="logView" tabindex="0">点「读取」查看日志尾部。</pre>
+  </section>
+
+  <footer class="foot">
+    <p>只监听 127.0.0.1，每次启动生成一次性 token。改动只在下次启动游戏时生效。</p>
+    <p>非官方作品 · 仅单机使用 · 可能影响存档与成就，请先备份。</p>
+  </footer>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

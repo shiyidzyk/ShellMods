@@ -11,3 +11,8 @@ override.cfg.bak
 .vscode/
 .idea/
 Thumbs.db
+
+# 管理器运行期
+_shellmods/manager/session.json
+_shellmods/manager/port.txt
+_shellmods/manager/game.txt
