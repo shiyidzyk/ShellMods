@@ -119,6 +119,47 @@ $sessionObj = [ordered]@{
 $serverScript = @'
 $ErrorActionPreference = 'Continue'
 
+function Send-RawJson($res, $json, $status) {
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    $res.StatusCode = $status
+    $res.ContentType = 'application/json; charset=utf-8'
+    $res.Headers['Cache-Control'] = 'no-store'
+    $res.KeepAlive = $false
+    $res.ContentLength64 = $bytes.Length
+    $res.OutputStream.Write($bytes, 0, $bytes.Length)
+    $res.Close()
+}
+
+# 日志接口专用：手工拼 JSON，避开 ConvertTo-Json 在服务 runspace 里偶发卡死
+function Esc-Json([string]$s) {
+    if ($null -eq $s) { return '""' }
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $s.ToCharArray()) {
+        $code = [int]$ch
+        if ($ch -eq '\') { [void]$sb.Append('\\') }
+        elseif ($ch -eq '"') { [void]$sb.Append('\"') }
+        elseif ($code -eq 13) { [void]$sb.Append('\r') }
+        elseif ($code -eq 10) { [void]$sb.Append('\n') }
+        elseif ($code -eq 9) { [void]$sb.Append('\t') }
+        elseif ($code -lt 32) { [void]$sb.Append(('\u{0:x4}' -f $code)) }
+        else { [void]$sb.Append($ch) }
+    }
+    return ('"' + $sb.ToString() + '"')
+}
+
+function Build-LogJson($lines) {
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append('{"ok":true,"data":{"lines":[')
+    $first = $true
+    foreach ($ln in $lines) {
+        if (-not $first) { [void]$sb.Append(',') }
+        $first = $false
+        [void]$sb.Append((Esc-Json ([string]$ln)))
+    }
+    [void]$sb.Append('],"total":' + @($lines).Count + '}}')
+    return $sb.ToString()
+}
+
 function Send-Json($res, $obj, $status) {
     $json  = $obj | ConvertTo-Json -Depth 10 -Compress
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
@@ -456,7 +497,7 @@ function Handle-Api($req, $res) {
             try { $lines = @(Get-Content -LiteralPath $logPath -Tail $want -Encoding UTF8) } catch { $lines = @() }
         }
         if ($q) { $lines = @($lines | Where-Object { $_ -like ('*' + $q + '*') }) }
-        Send-Json $res @{ ok = $true; data = [ordered]@{ lines = $lines; total = $lines.Count } } 200
+        Send-RawJson $res (Build-LogJson $lines) 200
         return
     }
 

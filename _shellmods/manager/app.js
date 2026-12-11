@@ -222,6 +222,10 @@
   }
 
   async function loadLog() {
+    const btn = el('btnLog');
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = '读取中…';
     try {
       const params = new URLSearchParams();
       params.set('lines', els.logLines.value);
@@ -232,8 +236,12 @@
       const lines = r.data.lines || [];
       els.logView.textContent = lines.length ? lines.join('\n') : '没有匹配的日志行。';
       els.logView.scrollTop = els.logView.scrollHeight;
+      els.logHint.textContent = `最近 ${lines.length} 行 · ${new Date().toLocaleTimeString()}`;
     } catch (err) {
       toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
     }
   }
 
