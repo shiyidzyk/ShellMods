@@ -92,7 +92,11 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* 永久预留竖向滚动条槽位：弹窗锁滚动时不会因为滑条消失而让整页横跳 */
+  scrollbar-gutter: stable;
+}
 
 body {
   margin: 0;
@@ -772,45 +776,3 @@ body.modal-open { overflow: hidden; }
   gap: 8px;
   margin-top: 18px;
 }
-
-/* ---------- 自绘鼠标指针（仅精确指针设备启用，触屏不受影响） ---------- */
-
-@media (pointer: fine) {
-  html.cursor-hidden,
-  html.cursor-hidden * { cursor: none !important; }
-}
-
-.cursor-dot {
-  position: fixed;
-  left: -100px;
-  top: -100px;
-  width: 9px;
-  height: 9px;
-  margin: -4.5px 0 0 -4.5px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12), 0 0 10px rgba(0, 0, 0, 0.35);
-  z-index: 9999;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.18s linear, width 0.18s cubic-bezier(0.2, 0.7, 0.3, 1),
-              height 0.18s cubic-bezier(0.2, 0.7, 0.3, 1), margin 0.18s cubic-bezier(0.2, 0.7, 0.3, 1),
-              background 0.18s, box-shadow 0.18s;
-}
-
-.cursor-dot.is-on { opacity: 1; }
-
-.cursor-dot.is-hot {
-  width: 17px;
-  height: 17px;
-  margin: -8.5px 0 0 -8.5px;
-  background: var(--accent);
-  border-color: transparent;
-  box-shadow: 0 0 0 4px var(--accent-dim), 0 0 12px rgba(0, 0, 0, 0.35);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cursor-dot { transition: opacity 0.12s linear; }
-}
-
