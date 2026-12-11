@@ -1,0 +1,9 @@
+{
+	"id": "shellhud",
+	"name": "ShellHUD",
+	"version": "1.1.0",
+	"entry": "hud.gd",
+	"api_version": 1,
+	"requires": [],
+	"default_enabled": true
+}

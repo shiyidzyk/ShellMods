@@ -1,0 +1,7 @@
+{
+	"api_version": 1,
+	"mods": {
+		"shellhud": true,
+		"trainer": true
+	}
+}

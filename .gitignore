@@ -1,0 +1,13 @@
+# 运行期产物，不进仓库
+*.log
+modcore.log
+last_session.json
+override.cfg
+override.cfg.bak
+*.zip
+
+# 本地备份 / 编辑器
+*.bak
+.vscode/
+.idea/
+Thumbs.db

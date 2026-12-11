@@ -1,0 +1,9 @@
+{
+	"id": "trainer",
+	"name": "ShellHUD Trainer",
+	"version": "0.2.0",
+	"entry": "trainer.gd",
+	"api_version": 1,
+	"requires": ["health", "shell", "item", "stats"],
+	"default_enabled": true
+}

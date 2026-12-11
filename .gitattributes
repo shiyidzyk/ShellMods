@@ -1,0 +1,15 @@
+# 行尾：GDScript / Markdown / JSON 用 LF，PowerShell 用 CRLF，批处理不转换
+* text=auto
+
+*.gd   text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.cfg  text eol=lf
+
+*.ps1  text eol=crlf
+*.cmd  -text
+*.bat  -text
+
+*.png binary
+*.zip binary
+*.exe binary
