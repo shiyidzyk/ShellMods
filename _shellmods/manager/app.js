@@ -9,7 +9,6 @@
     frameHint: el('frameHint'),
     coreVer: el('coreVer'),
     port: el('port'),
-    shells: el('shells'),
     themeBtn: el('themeBtn'),
     modsHint: el('modsHint'),
     modList: el('modList'),
@@ -41,6 +40,7 @@
       try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
     }
     applyAmbient(theme);
+    applyTextTone(theme);
   }
 
   /* ---------------- 动态背景（color4bg Ambient Light，MIT） ---------------- */
@@ -94,6 +94,108 @@
       ambientBg.update('brightness', cfg.brightness);
       ambientBg.update('darkness', cfg.darkness);
       ambientBg.speed = AMBIENT_SPEED;
+    } catch (e) { }
+
+    if (!ambientBg._shellSampled) {
+      ambientBg._shellSampled = true;
+      const baseUpdate = ambientBg._update;
+      ambientBg._update = (now) => {
+        baseUpdate(now);
+        // 每 30 帧（约 0.5s）量一次背景亮度，跟着调裸背景上的文字
+        if (ambientBg.frame % 30 === 0) measureAndTone();
+      };
+    }
+  }
+
+  /* ---------------- 自适应文字（裸背景上的字随亮度变化） ---------------- */
+
+  const TEXT_TONE = {
+    dark: {
+      fg: ['#e8ecf1', '#ffffff'],
+      dim: ['#9aa4b0', '#eef1f5'],
+      mute: ['#737d89', '#ccd3db'],
+      halo: [0.08, 0.40],
+    },
+    light: {
+      fg: ['#14171b', '#04060a'],
+      dim: ['#4d5763', '#171c23'],
+      mute: ['#68737f', '#2b323a'],
+      halo: [0.04, 0.20],
+    },
+  };
+
+  let textToneT = 0;
+
+  function hexToRgb(hex) {
+    const h = String(hex).replace('#', '');
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+    return [
+      parseInt(full.slice(0, 2), 16),
+      parseInt(full.slice(2, 4), 16),
+      parseInt(full.slice(4, 6), 16),
+    ];
+  }
+
+  function mixHex(a, b, t) {
+    const ca = hexToRgb(a);
+    const cb = hexToRgb(b);
+    const out = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
+    return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function applyTextTone(theme) {
+    const tone = TEXT_TONE[theme] || TEXT_TONE.dark;
+    const root = document.documentElement;
+    const t = Math.min(1, Math.max(0, textToneT));
+    root.style.setProperty('--fg-live', mixHex(tone.fg[0], tone.fg[1], t));
+    root.style.setProperty('--fg-dim-live', mixHex(tone.dim[0], tone.dim[1], t));
+    root.style.setProperty('--fg-mute-live', mixHex(tone.mute[0], tone.mute[1], t));
+    root.style.setProperty('--halo-alpha', (tone.halo[0] + (tone.halo[1] - tone.halo[0]) * t).toFixed(3));
+  }
+
+  // 直接从 WebGL 后备缓冲取两条窄带（页头、页脚裸字所在位置）的平均亮度。
+  // 只在渲染后同一帧里读，缓冲还没被清；两条窄带每 0.5s 各读一次，开销可忽略。
+  const lumaState = { baseline: null };
+
+  function bandLuma(gl, frac) {
+    const W = gl.drawingBufferWidth;
+    const H = gl.drawingBufferHeight;
+    if (!W || !H) return 0;
+    const bandH = Math.max(2, Math.round(H * 0.006));
+    const yTop = Math.min(H - bandH, Math.max(0, Math.round(frac * H)));
+    const glY = H - yTop - bandH;
+    const buf = new Uint8Array(W * bandH * 4);
+    gl.readPixels(0, glY, W, bandH, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    const stepX = Math.max(1, Math.floor(W / 96));
+    let sum = 0;
+    let n = 0;
+    for (let y = 0; y < bandH; y += 2) {
+      for (let x = 0; x < W; x += stepX) {
+        const i = (y * W + x) * 4;
+        sum += 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2];
+        n++;
+      }
+    }
+    return n ? sum / n / 255 : 0;
+  }
+
+  function measureAndTone() {
+    if (!ambientBg || !ambientBg.gl) return;
+    try {
+      const gl = ambientBg.gl;
+      if (gl.isContextLost && gl.isContextLost()) return;
+      const luma = Math.max(bandLuma(gl, 0.10), bandLuma(gl, 0.97));
+      // 用缓慢的基线（时间常数约 5 秒）当作“当前正常亮度”，
+      // 光带扫过时相对基线偏离多少，就把字往高对比方向推多少。
+      if (lumaState.baseline === null) {
+        lumaState.baseline = luma;
+      } else {
+        lumaState.baseline = lumaState.baseline * 0.94 + luma * 0.06;
+      }
+      const theme = currentTheme();
+      const dev = theme === 'light' ? lumaState.baseline - luma : luma - lumaState.baseline;
+      textToneT = Math.min(1, Math.max(0, dev / 0.10));
+      applyTextTone(theme);
     } catch (e) { }
   }
 
@@ -219,21 +321,6 @@
     }).join('');
   }
 
-  function renderShells(d) {
-    const mods = d.mods || [];
-    const checks = [
-      { ok: !!d.framework.installed, label: '框架启用' },
-      { ok: mods.length > 0 && mods.every((m) => m.decl_state === 'declared'), label: 'mod 已声明' },
-      { ok: mods.length > 0 && mods.every((m) => m.runtime_ok === true), label: '运行正常' },
-      { ok: !!(d.log && d.log.exists), label: '日志可读' },
-    ];
-    const passed = checks.filter((c) => c.ok).length;
-    els.shells.innerHTML = checks.map((c) =>
-      '<i class="shell' + (c.ok ? ' is-loaded' : '') + '" title="' + c.label + (c.ok ? '：通过' : '：未通过') + '"></i>'
-    ).join('');
-    els.shells.setAttribute('aria-label', '状态检查 ' + passed + ' / 4 通过');
-  }
-
   function renderFramework(fw) {
     const pill = els.framePill;
     els.coreVer.textContent = fw.core_version;
@@ -297,7 +384,6 @@
       const r = await api('/state');
       if (!r.ok) throw new Error(r.error || '读取失败');
       const d = r.data;
-      renderShells(d);
       renderFramework(d.framework);
       renderMods(d.mods || []);
       renderSession(d.session);

@@ -9,6 +9,13 @@
   --fg-dim: #9aa4b0;
   --fg-mute: #737d89;
 
+  /* 自适应文字：由 app.js 按背景亮度改写，默认等于主题色 */
+  --fg-live: var(--fg);
+  --fg-dim-live: var(--fg-dim);
+  --fg-mute-live: var(--fg-mute);
+  --halo-alpha: 0.08;
+  --halo-rgb: 0, 0, 0;
+
   --glass: rgba(22, 25, 30, 0.54);
   --glass-strong: rgba(12, 14, 17, 0.78);
   --glass-inset: rgba(255, 255, 255, 0.035);
@@ -51,6 +58,8 @@
   --fg-dim: #4d5763;
   --fg-mute: #68737f;
 
+  --halo-rgb: 255, 255, 255;
+
   --glass: rgba(255, 255, 255, 0.72);
   --glass-strong: rgba(255, 255, 255, 0.86);
   --glass-inset: rgba(15, 20, 28, 0.04);
@@ -89,10 +98,11 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--bg-deep);
-  color: var(--fg);
+  color: var(--fg-live);
   font: 13px/1.55 var(--font);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  transition: color 0.9s linear;
 }
 
 /* ---------- 环境光层（color4bg 动态光带 + CSS 降级） ---------- */
@@ -171,7 +181,9 @@ body {
   font: 10.5px/1 var(--mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--fg-mute);
+  color: var(--fg-mute-live);
+  transition: color 0.9s linear;
+  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
 h1 {
@@ -180,16 +192,19 @@ h1 {
   line-height: 1.18;
   font-weight: 600;
   letter-spacing: -0.01em;
+  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
 .sub {
   margin: 7px 0 0;
-  color: var(--fg-dim);
+  color: var(--fg-dim-live);
   font: 11.5px/1.5 var(--mono);
   letter-spacing: 0.02em;
+  transition: color 0.9s linear;
+  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
-.sub span { color: var(--fg); }
+.sub span { color: var(--fg-live); }
 
 .status-rail {
   position: relative;
@@ -222,43 +237,6 @@ h1 {
   70%  { transform: translateX(260%); opacity: 0; }
   100% { transform: translateX(260%); opacity: 0; }
 }
-
-/* 四颗弹仓：实弹=暖红实心，空包=冷蓝空心 */
-.shells {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.shell {
-  display: block;
-  width: 8px;
-  height: 15px;
-  border-radius: 3px 3px 2px 2px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  position: relative;
-}
-
-.shell::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 4px;
-  border-radius: 0 0 2px 2px;
-  background: var(--line-strong);
-  opacity: 0.55;
-}
-
-.shell.is-loaded {
-  border-color: var(--danger);
-  background: var(--danger);
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28);
-}
-
-.shell.is-loaded::after { background: rgba(255, 255, 255, 0.28); opacity: 1; }
 
 .theme-btn {
   height: 26px;
@@ -652,11 +630,13 @@ h2::before {
 
 .foot {
   padding: 2px 4px 0;
-  color: var(--fg-mute);
+  color: var(--fg-mute-live);
   font: 11px/1.7 var(--mono);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transition: color 0.9s linear;
+  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
 .foot p { margin: 0; }
