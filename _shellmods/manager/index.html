@@ -118,6 +118,19 @@
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-scrim" data-act="cancel"></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+    <p class="modal-kicker">SHELLMODS // CONFIRM</p>
+    <div class="modal-title" id="modalTitle">确认操作</div>
+    <p class="modal-body" id="modalBody"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-quiet" id="modalCancel">取消</button>
+      <button type="button" class="btn btn-danger" id="modalOk">删除</button>
+    </div>
+  </div>
+</div>
 <script src="/vendor/color4bg.ambient-light.min.js"></script>
 <script src="/app.js"></script>
 </body>

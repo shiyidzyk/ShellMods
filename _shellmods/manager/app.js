@@ -21,6 +21,11 @@
     dropzone: el('dropzone'),
     fileInput: el('fileInput'),
     toast: el('toast'),
+    modal: el('modal'),
+    modalTitle: el('modalTitle'),
+    modalBody: el('modalBody'),
+    modalOk: el('modalOk'),
+    modalCancel: el('modalCancel'),
   };
 
   /* ---------------- 主题 ---------------- */
@@ -198,6 +203,90 @@
       applyTextTone(theme);
     } catch (e) { }
   }
+
+  /* ---------------- 模态确认框 ---------------- */
+
+  let modalResolve = null;
+  let modalTrigger = null;
+
+  function confirmDialog(opts) {
+    return new Promise((resolve) => {
+      if (modalResolve) {
+        const prev = modalResolve;
+        modalResolve = null;
+        prev(false);
+      }
+      modalResolve = resolve;
+      modalTrigger = document.activeElement;
+      els.modalTitle.textContent = opts.title || '确认操作';
+      els.modalBody.textContent = opts.body || '';
+      els.modalOk.textContent = opts.okText || '确定';
+      els.modalOk.classList.toggle('btn-danger', !!opts.danger);
+      els.modalOk.classList.toggle('btn-primary', !opts.danger);
+      els.modal.classList.remove('is-closing');
+      els.modal.classList.add('is-open');
+      els.modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+      setTimeout(() => {
+        if (modalResolve) els.modalCancel.focus();
+      }, 80);
+    });
+  }
+
+  function closeDialog(result) {
+    if (!modalResolve) return;
+    const resolve = modalResolve;
+    modalResolve = null;
+
+    els.modal.classList.remove('is-open');
+    els.modal.classList.add('is-closing');
+
+    let finished = false;
+    let timer = 0;
+    const box = els.modal.querySelector('.modal-box');
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (box) box.removeEventListener('transitionend', onEnd);
+      els.modal.classList.remove('is-closing');
+      els.modal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('modal-open');
+      if (modalTrigger && modalTrigger.focus) modalTrigger.focus();
+      resolve(!!result);
+    };
+    const onEnd = (e) => {
+      if (e.target === box && e.propertyName === 'opacity') finish();
+    };
+
+    if (box) box.addEventListener('transitionend', onEnd);
+    // 减少动态效果时没有过渡，靠定时器兜底
+    timer = setTimeout(finish, 300);
+  }
+
+  els.modalOk.addEventListener('click', () => closeDialog(true));
+  els.modalCancel.addEventListener('click', () => closeDialog(false));
+  els.modal.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('[data-act="cancel"]')) closeDialog(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!modalResolve) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDialog(false);
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = [els.modalCancel, els.modalOk];
+    const i = focusables.indexOf(document.activeElement);
+    const next = e.shiftKey
+      ? (i <= 0 ? focusables.length - 1 : i - 1)
+      : (i === -1 || i === focusables.length - 1 ? 0 : i + 1);
+    e.preventDefault();
+    focusables[next].focus();
+  });
 
   let toastTimer = 0;
 
@@ -544,7 +633,14 @@
     const row = btn.closest('.mod');
     const id = row.dataset.id;
     const name = row.querySelector('.mod-name').textContent;
-    if (!confirm('删除 mod「' + name + '」？文件夹会被整个删掉。')) return;
+    const enabled = row.querySelector('.sw-label').textContent === '已启用';
+    const ok = await confirmDialog({
+      title: '删除 mod「' + name + '」？',
+      body: '整个 mod 文件夹会被删掉，删掉后找不回来。' + (enabled ? '它现在是启用状态，删掉后下次启动游戏就不会再加载。' : ''),
+      okText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(btn, true);
     try {
       const r = await api('/delete', { method: 'POST', body: { id, confirm: true } });

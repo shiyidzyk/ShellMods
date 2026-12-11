@@ -690,6 +690,89 @@ h2::before {
   .card::before, .status-rail::after { display: none; }
 }
 
+/* ---------- 模态确认框 ---------- */
+
+body.modal-open { overflow: hidden; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.modal-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 12, 0);
+  backdrop-filter: blur(0px);
+  transition: background-color 0.2s linear, backdrop-filter 0.2s linear;
+}
+
+.modal-box {
+  position: relative;
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px 22px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 42%),
+    var(--glass-strong);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.modal.is-open { pointer-events: auto; }
+.modal.is-open .modal-scrim { background: rgba(6, 8, 12, 0.16); backdrop-filter: blur(8px); }
+.modal.is-open .modal-box { opacity: 1; transform: scale(1); }
+
+.modal.is-closing .modal-scrim {
+  background: rgba(6, 8, 12, 0);
+  backdrop-filter: blur(0px);
+  transition: background-color 0.18s linear, backdrop-filter 0.18s linear;
+}
+
+.modal.is-closing .modal-box {
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.18s ease-in, transform 0.18s ease-in;
+}
+
+.modal-kicker {
+  margin: 0 0 8px;
+  font: 10px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.modal-title {
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.modal-body {
+  margin: 9px 0 0;
+  color: var(--fg-dim);
+  font: 12.5px/1.6 var(--font);
+  overflow-wrap: anywhere;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
 /* ---------- 自绘鼠标指针（仅精确指针设备启用，触屏不受影响） ---------- */
 
 @media (pointer: fine) {
