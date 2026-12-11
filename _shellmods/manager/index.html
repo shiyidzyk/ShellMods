@@ -16,7 +16,12 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true"></div>
+<div class="ambient" aria-hidden="true">
+  <div class="ambient-gl" id="ambientGl"></div>
+  <div class="ambient-grid"></div>
+  <div class="ambient-vignette"></div>
+  <div class="ambient-noise"></div>
+</div>
 <main class="page">
 
   <header class="top">
@@ -114,6 +119,7 @@
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/vendor/color4bg.ambient-light.min.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

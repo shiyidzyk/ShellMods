@@ -95,16 +95,15 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- 环境光层 ---------- */
+/* ---------- 环境光层（color4bg 动态光带 + CSS 降级） ---------- */
 
 .ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  overflow: hidden;
   background:
-    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 64px),
-    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 64px),
     radial-gradient(1280px 760px at 8% -14%, var(--glow-warm), transparent 64%),
     radial-gradient(980px 620px at 52% 34%, var(--glow-warm-2), transparent 66%),
     radial-gradient(780px 1040px at 50% 24%, var(--glow-neutral), transparent 72%),
@@ -113,20 +112,36 @@ body {
     var(--bg-deep);
 }
 
-.ambient::before {
-  content: "";
+.ambient-gl {
   position: absolute;
   inset: 0;
-  opacity: 0.055;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
+  z-index: 0;
+  opacity: 0.94;
 }
 
-.ambient::after {
-  content: "";
+.ambient-grid {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 42%, transparent 42%, var(--vignette) 100%);
+  z-index: 1;
+  background:
+    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 64px);
+}
+
+.ambient-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse at 50% 42%, transparent 38%, var(--vignette) 100%);
+}
+
+.ambient-noise {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
 
 /* ---------- 骨架 ---------- */

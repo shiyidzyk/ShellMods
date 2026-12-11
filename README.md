@@ -145,7 +145,7 @@ func _input(event: InputEvent) -> void:
 - 读 `last_session.json` 显示上次能力、加载失败原因、热键冲突
 - 日志尾部 + 关键词过滤、启动游戏、打开目录
 
-界面是深色玻璃拟态：背景用 CSS 画的暗红主光 + 冷蓝侧光 + 噪点 + 淡网格，卡片是半透明玻璃，顶部一条扫描高光；右上角 4 颗弹仓表示「框架启用 / mod 已声明 / 运行正常 / 日志可读」四项检查（实弹=通过，空包=未通过）。右上角「深色 / 浅色」按钮可切主题，选择记在浏览器 `localStorage`。
+界面是深色玻璃拟态：背景是一层 WebGL 动态环境光（暗红主调 + 冷蓝侧光缓慢流动），上面叠淡网格、暗角和噪点；卡片是半透明玻璃，顶部一条扫描高光；右上角 4 颗弹仓表示「框架启用 / mod 已声明 / 运行正常 / 日志可读」四项检查（实弹=通过，空包=未通过）。右上角「深色 / 浅色」按钮可切主题，选择记在浏览器 `localStorage`。
 
 安全：只绑回环；每次启动生成一次性 token，写操作必须带 `X-ModCore-Token`；服务常驻托盘，右键「退出」。重复双击 `manager.cmd` 只会再开一个浏览器页面。
 
@@ -165,6 +165,10 @@ func _input(event: InputEvent) -> void:
 | ShellHUD Trainer | 0.2.0 | 九项功能不变，全面走 API |
 
 适配游戏 2.2.0.6 / Godot 4.1.1。游戏更新后先看 `last_session.json` 的 `features` 与 `modcore.log`，能修的在 `api.gd` 里修。
+
+## 第三方资源
+
+`_shellmods/manager/vendor/color4bg.ambient-light.min.js` 取自 [color4bg.js](https://github.com/winterx/color4bg.js)，MIT 许可，版权归 (c) 2025 winterx，许可原文见 `vendor/LICENSE-color4bg.txt`。只调用其 `AmbientLightBg` 预设渲染背景，未改动源码。系统开启「减少动态效果」时跳过该动画，退回纯 CSS 背景。
 
 ## 许可
 

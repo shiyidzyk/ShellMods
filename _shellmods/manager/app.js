@@ -40,6 +40,56 @@
     if (persist) {
       try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
     }
+    applyAmbient(theme);
+  }
+
+  /* ---------------- 动态背景（color4bg Ambient Light，MIT） ---------------- */
+
+  const AMBIENT = {
+    dark: {
+      colors: ['#0a0c0f', '#2b1216', '#0d2f40', '#1f6d86', '#0a0c0f'],
+      brightness: 0.32,
+      darkness: 0.03,
+    },
+    light: {
+      colors: ['#f2f5f8', '#f4e3de', '#dfeef7', '#f3ece0', '#ffffff', '#eaf0f6'],
+      brightness: 0.26,
+      darkness: 0.87,
+    },
+  };
+
+  let ambientBg = null;
+
+  function ambientAllowed() {
+    if (!(window.Color4Bg && Color4Bg.AmbientLightBg)) return false;
+    try {
+      return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function applyAmbient(theme) {
+    const cfg = AMBIENT[theme] || AMBIENT.dark;
+    if (!ambientBg) {
+      if (!ambientAllowed()) return;
+      try {
+        ambientBg = new Color4Bg.AmbientLightBg({
+          dom: 'ambientGl',
+          colors: cfg.colors,
+          seed: 20261211,
+          loop: true,
+        });
+      } catch (e) {
+        ambientBg = null;
+        return;
+      }
+    }
+    try {
+      ambientBg.colors(cfg.colors);
+      ambientBg.update('brightness', cfg.brightness);
+      ambientBg.update('darkness', cfg.darkness);
+    } catch (e) { }
   }
 
   let toastTimer = 0;
