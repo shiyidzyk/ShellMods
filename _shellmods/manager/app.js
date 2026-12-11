@@ -9,6 +9,8 @@
     frameHint: el('frameHint'),
     coreVer: el('coreVer'),
     port: el('port'),
+    shells: el('shells'),
+    themeBtn: el('themeBtn'),
     modsHint: el('modsHint'),
     modList: el('modList'),
     sessionHint: el('sessionHint'),
@@ -21,6 +23,24 @@
     fileInput: el('fileInput'),
     toast: el('toast'),
   };
+
+  /* ---------------- 主题 ---------------- */
+
+  const THEME_KEY = 'shellmods.theme';
+
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme, persist) {
+    document.documentElement.dataset.theme = theme;
+    els.themeBtn.textContent = theme === 'light' ? '浅色' : '深色';
+    els.themeBtn.setAttribute('aria-label', theme === 'light' ? '当前浅色，点击切换为深色' : '当前深色，点击切换为浅色');
+    els.themeBtn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
+    }
+  }
 
   let toastTimer = 0;
 
@@ -144,6 +164,21 @@
     }).join('');
   }
 
+  function renderShells(d) {
+    const mods = d.mods || [];
+    const checks = [
+      { ok: !!d.framework.installed, label: '框架启用' },
+      { ok: mods.length > 0 && mods.every((m) => m.decl_state === 'declared'), label: 'mod 已声明' },
+      { ok: mods.length > 0 && mods.every((m) => m.runtime_ok === true), label: '运行正常' },
+      { ok: !!(d.log && d.log.exists), label: '日志可读' },
+    ];
+    const passed = checks.filter((c) => c.ok).length;
+    els.shells.innerHTML = checks.map((c) =>
+      '<i class="shell' + (c.ok ? ' is-loaded' : '') + '" title="' + c.label + (c.ok ? '：通过' : '：未通过') + '"></i>'
+    ).join('');
+    els.shells.setAttribute('aria-label', '状态检查 ' + passed + ' / 4 通过');
+  }
+
   function renderFramework(fw) {
     const pill = els.framePill;
     els.coreVer.textContent = fw.core_version;
@@ -176,7 +211,10 @@
     const feats = session.features || {};
     const grid = Object.keys(FEATURE_TEXT).map((key) => {
       const on = !!feats[key];
-      return '<div class="feat ' + (on ? 'on' : 'off') + '"><span>' + FEATURE_TEXT[key] + '</span><b>' + (on ? '可用' : '不可用') + '</b></div>';
+      return '<div class="feat ' + (on ? 'on' : 'off') + '">' +
+        '<span class="feat-k">' + FEATURE_TEXT[key] + '</span>' +
+        '<span class="feat-v"><i class="cap-dot"></i>' + (on ? '可用' : '不可用') + '</span>' +
+        '</div>';
     }).join('');
 
     const mods = Array.isArray(session.mods) ? session.mods : [];
@@ -204,6 +242,7 @@
       const r = await api('/state');
       if (!r.ok) throw new Error(r.error || '读取失败');
       const d = r.data;
+      renderShells(d);
       renderFramework(d.framework);
       renderMods(d.mods || []);
       renderSession(d.session);
@@ -322,6 +361,11 @@
   }
 
   /* ---------------- 事件绑定 ---------------- */
+
+  applyTheme(currentTheme(), false);
+  els.themeBtn.addEventListener('click', () => {
+    applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true);
+  });
 
   el('btnInstall').addEventListener('click', (e) => action(e.currentTarget, '/framework/install', {}, '框架已安装'));
   el('btnUninstall').addEventListener('click', (e) => {
