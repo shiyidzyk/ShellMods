@@ -171,13 +171,16 @@
       ? mods.map((m) => '<p class="session-note ' + (m.ok ? '' : 'bad') + '">' + (m.ok ? '正常加载' : '加载失败') + ' · ' + esc(m.id) + ' v' + esc(m.version) + (m.ok ? '' : ' · ' + esc(m.reason)) + '</p>').join('')
       : '<p class="session-note">这一局没有加载任何 mod。</p>';
 
-    const conflicts = session.hotkey_conflicts
-      ? '<p class="session-note bad">热键冲突：' + esc(session.hotkey_conflicts) + '</p>'
+    const conflictsRaw = String(session.hotkey_conflicts == null ? '' : session.hotkey_conflicts).trim();
+    const conflictsKey = conflictsRaw.replace(/\s+/g, '');
+    const showConflicts = conflictsKey !== '' && conflictsKey !== '{}' && conflictsKey !== '[]' && conflictsKey !== '0';
+    const conflictLine = showConflicts
+      ? '<p class="session-note bad">热键冲突：' + esc(conflictsRaw) + '</p>'
       : '';
 
     els.sessionBody.innerHTML = [
       '<div class="session-grid">' + grid + '</div>',
-      '<div><p class="session-note">框架 v' + esc(session.core_version) + ' · API v' + esc(session.api_version) + '</p>' + modLines + conflicts + '</div>',
+      '<div><p class="session-note">框架 v' + esc(session.core_version) + ' · API v' + esc(session.api_version) + '</p>' + modLines + conflictLine + '</div>',
     ].join('');
   }
 
