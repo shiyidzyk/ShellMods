@@ -40,7 +40,7 @@ function Write-ErrLog($msg) {
 }
 
 # ============================================================
-# 重复启动：已有实例在跑就只开浏览器
+# 重复启动：活着的实例只开浏览器；僵死实例直接接管
 # ============================================================
 if (Test-Path -LiteralPath $sessionFile) {
     try {
@@ -48,17 +48,24 @@ if (Test-Path -LiteralPath $sessionFile) {
         if ($old.pid -and $old.port -and $old.token) {
             $proc = Get-Process -Id ([int]$old.pid) -ErrorAction SilentlyContinue
             if ($proc) {
+                $alive = $false
                 try {
                     $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:{0}/api/ping" -f [int]$old.port) `
-                        -Headers @{ 'X-ModCore-Token' = [string]$old.token } -UseBasicParsing -TimeoutSec 3
-                    if ($probe.StatusCode -eq 200) {
-                        Start-Process ("http://127.0.0.1:{0}/?t={1}" -f [int]$old.port, [string]$old.token)
-                        exit 0
-                    }
+                        -Headers @{ 'X-ModCore-Token' = [string]$old.token } -UseBasicParsing -TimeoutSec 2
+                    if ($probe.StatusCode -eq 200) { $alive = $true }
                 } catch { }
+                if ($alive) {
+                    Start-Process ("http://127.0.0.1:{0}/?t={1}" -f [int]$old.port, [string]$old.token)
+                    exit 0
+                }
+                # 监听器已经死了但托盘还挂着：强杀旧进程，重新起一个
+                Write-ErrLog ("旧实例 pid=" + [int]$old.pid + " 在端口 " + [int]$old.port + " 已无响应，强制接管")
+                try { Stop-Process -Id ([int]$old.pid) -Force } catch { }
+                Start-Sleep -Milliseconds 700
             }
         }
     } catch { }
+    Remove-Item -LiteralPath $sessionFile -Force -ErrorAction SilentlyContinue
 }
 
 # ============================================================
@@ -92,6 +99,9 @@ $ctx = @{
     Port       = $port
     Listener   = $listener
     Stop       = $false
+    Requests   = 0
+    StartedAt  = (Get-Date).ToString('s')
+    LastRecover = ''
 }
 
 $sessionObj = [ordered]@{
@@ -115,19 +125,21 @@ function Send-Json($res, $obj, $status) {
     $res.StatusCode = $status
     $res.ContentType = 'application/json; charset=utf-8'
     $res.Headers['Cache-Control'] = 'no-store'
+    $res.KeepAlive = $false
     $res.ContentLength64 = $bytes.Length
     $res.OutputStream.Write($bytes, 0, $bytes.Length)
-    $res.OutputStream.Close()
+    $res.Close()
 }
 
 function Send-File($res, $path, $ctype) {
+    $res.KeepAlive = $false
     if (-not (Test-Path -LiteralPath $path)) {
         $res.StatusCode = 404
         $res.ContentType = 'text/plain; charset=utf-8'
         $empty = [System.Text.Encoding]::UTF8.GetBytes('not found')
         $res.ContentLength64 = $empty.Length
         $res.OutputStream.Write($empty, 0, $empty.Length)
-        $res.OutputStream.Close()
+        $res.Close()
         return
     }
     $bytes = [System.IO.File]::ReadAllBytes($path)
@@ -136,7 +148,7 @@ function Send-File($res, $path, $ctype) {
     $res.Headers['Cache-Control'] = 'no-store'
     $res.ContentLength64 = $bytes.Length
     $res.OutputStream.Write($bytes, 0, $bytes.Length)
-    $res.OutputStream.Close()
+    $res.Close()
 }
 
 function Read-Body($req) {
@@ -400,6 +412,33 @@ function Handle-Api($req, $res) {
         return
     }
 
+    if ($method -eq 'GET' -and $path -eq '/api/health') {
+        $up = 0
+        try { $up = [int]((Get-Date) - [datetime]$Ctx.StartedAt).TotalSeconds } catch { }
+        Send-Json $res @{
+            ok = $true
+            port = $Ctx.Port
+            requests = [int]$Ctx.Requests
+            uptime_sec = $up
+            recovered_at = [string]$Ctx.LastRecover
+        } 200
+        return
+    }
+
+    if ($method -eq 'POST' -and $path -eq '/api/quit') {
+        Send-Json $res @{ ok = $true; message = '管理器已退出' } 200
+        $Ctx.Stop = $true
+        try { $Ctx.Listener.Abort() } catch { }
+        return
+    }
+
+    # 仅用于自检：模拟监听器瞬断，验证自愈后仍能继续服务
+    if ($method -eq 'POST' -and $path -eq '/api/debug/crash') {
+        Send-Json $res @{ ok = $true; message = '已触发监听器瞬断，2 秒后再试 /api/health' } 200
+        try { $Ctx.Listener.Abort() } catch { }
+        return
+    }
+
     if ($method -eq 'GET' -and $path -eq '/api/state') {
         Send-Json $res @{ ok = $true; data = (Get-State) } 200
         return
@@ -584,13 +623,35 @@ function Handle-Api($req, $res) {
 }
 
 $listener = $Ctx.Listener
+$failures = 0
 while (-not $Ctx.Stop) {
     $context = $null
-    try { $context = $listener.GetContext() } catch { break }
+    try {
+        $context = $listener.GetContext()
+        $failures = 0
+    } catch {
+        if ($Ctx.Stop) { break }
+        # 空闲连接被重置、浏览器撤销请求、系统休眠都只算一次瞬断：重建监听器继续服务
+        $failures++
+        try { $listener.Abort() } catch { }
+        Start-Sleep -Milliseconds 400
+        try {
+            $Ctx.Listener = New-Object System.Net.HttpListener
+            $Ctx.Listener.Prefixes.Add(('http://127.0.0.1:{0}/' -f $Ctx.Port))
+            $Ctx.Listener.Start()
+            $listener = $Ctx.Listener
+            $Ctx.LastRecover = (Get-Date).ToString('s')
+        } catch {
+            Start-Sleep -Seconds 1
+        }
+        continue
+    }
     if (-not $context) { continue }
     $req = $context.Request
     $res = $context.Response
+    $closed = $false
     try {
+        $Ctx.Requests = [int]$Ctx.Requests + 1
         $path = $req.Url.AbsolutePath
         if ($path.StartsWith('/api/')) {
             Handle-Api $req $res
@@ -602,19 +663,22 @@ while (-not $Ctx.Stop) {
             Send-File $res (Join-Path $Ctx.ManagerDir 'app.js') 'application/javascript; charset=utf-8'
         } elseif ($path -eq '/favicon.ico') {
             $res.StatusCode = 204
+            $res.KeepAlive = $false
             $res.Close()
         } else {
             $res.StatusCode = 404
+            $res.KeepAlive = $false
             $res.Close()
         }
+        $closed = $true
     } catch {
-        try {
-            $res.StatusCode = 500
-            $res.Close()
-        } catch { }
+        try { $res.Abort() } catch { }
+        $closed = $true
+    } finally {
+        if (-not $closed) { try { $res.Abort() } catch { } }
     }
 }
-try { $listener.Stop() } catch { }
+try { $listener.Abort() } catch { }
 '@
 
 $rs = [runspacefactory]::CreateRunspace()
@@ -653,20 +717,28 @@ $miPort = $menu.Items.Add("端口 $port（只监听 127.0.0.1）")
 $miPort.Enabled = $false
 $miExit = $menu.Items.Add('退出')
 
+$script:menu = $menu
+
 $script:shutdown = {
     try { $script:ctx.Stop = $true } catch { }
-    try { $script:ctx.Listener.Stop() } catch { }
-    try { $script:ctx.Listener.Close() } catch { }
-    try { $script:ps.Stop() } catch { }
     try { $script:notify.Visible = $false; $script:notify.Dispose() } catch { }
+    try { $script:menu.Dispose() } catch { }
     try { Remove-Item -LiteralPath $script:sessionFile -Force -ErrorAction SilentlyContinue } catch { }
-    try { $script:appContext.ExitThread() } catch { }
+    try { if ($script:ctx.Listener) { $script:ctx.Listener.Abort() } } catch { }
+    # 不调 Listener.Stop / ps.Stop：监听器卡住时这两个调用会把界面线程一起拖死
+    [Environment]::Exit(0)
 }
 $miExit.add_Click($script:shutdown)
 $notify.ContextMenuStrip = $menu
 $notify.add_DoubleClick({ Start-Process $script:url })
 
 $script:appContext = New-Object System.Windows.Forms.ApplicationContext
+
+# /api/quit 或服务端自愈失败时，给 UI 线程一个 1 秒粒度的退出检查
+$script:watch = New-Object System.Windows.Forms.Timer
+$script:watch.Interval = 1000
+$script:watch.add_Tick({ if ($script:ctx.Stop) { & $script:shutdown } })
+$script:watch.Start()
 
 $notify.ShowBalloonTip(3000, 'Mod 管理器已启动', "端口 $port，浏览器已打开。右键托盘图标可退出。", [System.Windows.Forms.ToolTipIcon]::Info)
 Start-Sleep -Milliseconds 800

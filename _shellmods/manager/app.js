@@ -46,12 +46,25 @@
     const opts = options || {};
     const headers = { 'X-ModCore-Token': token };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch('/api' + path, {
-      method: opts.method || 'GET',
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      cache: 'no-store',
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let res;
+    try {
+      res = await fetch('/api' + path, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('服务 10 秒没有响应，可能已经卡死：请从托盘退出后重新运行 manager.cmd');
+      }
+      throw new Error('连不上本地服务：请确认管理器还在运行');
+    } finally {
+      clearTimeout(timer);
+    }
     if (res.status === 403) throw new Error('token 无效，请从托盘或重新运行 manager.cmd 打开');
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
@@ -184,6 +197,8 @@
     ].join('');
   }
 
+  let retryTimer = 0;
+
   async function loadState() {
     try {
       const r = await api('/state');
@@ -196,6 +211,12 @@
         ? 'modcore.log · ' + Math.round(d.log.size / 1024) + ' KB'
         : 'modcore.log 还不存在，先进一次游戏。';
     } catch (err) {
+      clearTimeout(retryTimer);
+      if (!/token/.test(err.message)) {
+        els.framePill.textContent = '服务未响应 · 点此重试';
+        els.framePill.className = 'pill pill-bad';
+        retryTimer = setTimeout(loadState, 5000);
+      }
       toast(err.message, true);
     }
   }
@@ -303,6 +324,7 @@
   el('btnOpenGame').addEventListener('click', (e) => action(e.currentTarget, '/open', { target: 'game' }));
   el('btnOpenMods').addEventListener('click', (e) => action(e.currentTarget, '/open', { target: 'mods' }));
   el('btnRefresh').addEventListener('click', loadState);
+  els.framePill.addEventListener('click', loadState);
   el('btnLog').addEventListener('click', loadLog);
   els.logFilter.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadLog(); });
 
