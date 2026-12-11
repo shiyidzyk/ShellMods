@@ -588,5 +588,86 @@
     if (!document.hidden) loadState();
   });
 
+  /* ---------------- 自绘鼠标指针 ---------------- */
+
+  function initCursor() {
+    if (!window.PointerEvent) return;
+    let fine = true;
+    try {
+      fine = window.matchMedia('(pointer: fine)').matches;
+    } catch (e) { fine = true; }
+    if (!fine) return;
+
+    const dot = document.createElement('div');
+    dot.className = 'cursor-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(dot);
+
+    const hotZone = 'button, a, input, select, textarea, label, [role="button"], .dropzone, .switch, .pill';
+    let cx = 0;
+    let cy = 0;
+    let tx = 0;
+    let ty = 0;
+    let shown = false;
+    let reduced = false;
+    try {
+      reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) { reduced = false; }
+    const ease = reduced ? 1 : 0.18;
+
+    function hide() {
+      shown = false;
+      dot.classList.remove('is-on');
+      dot.classList.remove('is-hot');
+    }
+
+    function onMove(e) {
+      tx = e.clientX;
+      ty = e.clientY;
+      if (!shown) {
+        cx = tx;
+        cy = ty;
+        shown = true;
+        dot.classList.add('is-on');
+        // 圆点真正开始跟随之后，才隐藏系统指针；万一本脚本出问题，系统指针还在
+        document.documentElement.classList.add('cursor-hidden');
+      }
+    }
+
+    function tick() {
+      cx += (tx - cx) * ease;
+      cy += (ty - cy) * ease;
+      dot.style.left = cx.toFixed(2) + 'px';
+      dot.style.top = cy.toFixed(2) + 'px';
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', hide);
+    window.addEventListener('blur', hide);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
+
+    let hot = null;
+    document.addEventListener('pointerover', (e) => {
+      const zone = e.target.closest ? e.target.closest(hotZone) : null;
+      if (zone) {
+        hot = zone;
+        dot.classList.add('is-hot');
+      }
+    });
+    document.addEventListener('pointerout', (e) => {
+      if (!hot) return;
+      const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(hotZone) : null;
+      if (!next) {
+        hot = null;
+        dot.classList.remove('is-hot');
+      }
+    });
+
+    requestAnimationFrame(tick);
+  }
+
+  initCursor();
+
   loadState();
 })();
