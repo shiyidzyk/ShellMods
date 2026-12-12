@@ -430,6 +430,30 @@ func item_label(id: String) -> String:
 	return id
 
 
+# 玩家侧某类道具的持有数量。联机没有本地道具节点，恒为 0。
+func item_count(name: String) -> int:
+	if im == null or not is_instance_valid(im) or is_multiplayer():
+		return 0
+	var by_grid := 0
+	var arr = im.get("items_dynamicInteractionArray")
+	if arr != null:
+		for br in arr:
+			if br != null and is_instance_valid(br) and bool(br.get("isPlayerSide")):
+				if str(br.get("itemName")) == name:
+					by_grid += 1
+	var by_amount := 0
+	var amounts = im.get("amounts")
+	if amounts != null:
+		var rows = amounts.get("array_amounts")
+		if rows != null:
+			for r in rows:
+				if r != null and str(r.get("itemName")) == name:
+					var cur = r.get("amount_player")
+					by_amount = int(cur) if cur != null else 0
+					break
+	return maxi(by_grid, by_amount)
+
+
 func _item_resource(name: String):
 	if im == null or not is_instance_valid(im):
 		return null

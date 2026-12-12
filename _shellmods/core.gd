@@ -28,6 +28,7 @@ var _mods_cfg_path := ""
 var _pending := {}          # 只差能力未就绪的 mod：id -> {id,name,version,entry,dir,requires}
 var _retry_cd := 0.0
 var _saw_api := false
+var _feat_sig := ""         # 上次写入快照时的能力状态，用于只在变化时写盘
 
 
 func _ready() -> void:
@@ -240,6 +241,7 @@ func _process(delta: float) -> void:
 		return
 	if not (api.ready() or api.is_multiplayer()):
 		return
+	_refresh_session_sig()
 	if not _saw_api:
 		_saw_api = true
 		log_line("api live: %s passthrough" % ("multiplayer" if api.is_multiplayer() else "single"))
@@ -343,11 +345,20 @@ func _write_session() -> void:
 		mods_info.append({"id": m["id"], "name": m["name"], "version": m["version"], "ok": true})
 	for f in failed:
 		mods_info.append({"id": f["id"], "name": f["id"], "version": "?", "ok": false, "reason": f["reason"]})
+	var feats: Dictionary = api.features() if api != null else {}
+	# 没有任何能力可用时不写，避免开局前与退出时把快照刷成一片 false
+	var any_live := false
+	for k in feats:
+		if bool(feats[k]):
+			any_live = true
+			break
+	if not any_live:
+		return
 	var data := {
 		"core_version": CORE_VERSION,
 		"api_version": API_VERSION,
 		"engine": str(Engine.get_version_info().get("string", "?")).replace("\n", " "),
-		"features": api.features() if api != null else {},
+		"features": feats,
 		"mods": mods_info,
 		"hotkey_conflicts": str(hotkey_conflicts()),
 		"time": Time.get_datetime_string_from_system(),
@@ -359,5 +370,19 @@ func _write_session() -> void:
 	f.close()
 
 
-func _exit_tree() -> void:
-	_write_session()
+# 能力状态变化时才写一次快照
+func _refresh_session_sig() -> void:
+	if api == null:
+		return
+	var feats: Dictionary = api.features()
+	var any_live := false
+	for k in feats:
+		if bool(feats[k]):
+			any_live = true
+			break
+	var sig := str(feats) if any_live else ""
+	if sig == _feat_sig:
+		return
+	_feat_sig = sig
+	if any_live:
+		_write_session()
