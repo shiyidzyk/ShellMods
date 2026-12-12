@@ -1,6 +1,6 @@
 extends Node
 # ============================================================
-# ShellHUD 1.1.0 (ModCore 版)
+# ShellHUD 1.1.1 (ModCore 版)
 # Buckshot Roulette 弹仓统计 / 顺序揭示
 # 只读游戏内部数据，不修改任何游戏逻辑与存档
 #
@@ -10,7 +10,7 @@ extends Node
 # ============================================================
 
 const MOD_ID = "shellhud"
-const MOD_VERSION = "1.1.0"
+const MOD_VERSION = "1.1.1"
 const HOTKEYS = [KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F]
 const CFG_NAME = "shell_hud_config.cfg"
 const TESTED_GAME = "2.2.0.6"

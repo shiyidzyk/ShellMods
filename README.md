@@ -174,9 +174,9 @@ npm run build
 
 | 组件 | 版本 | 说明 |
 | --- | --- | --- |
-| ModCore | 1.1.0 | 框架本体，暂不对外发布 |
+| ModCore | 1.1.0 | 框架本体 |
 | API | 1 | `mod.json` 的 `api_version` 对齐这里 |
-| ShellHUD | 1.1.0 | 迁入框架，Nexus 现有页面更新 |
+| ShellHUD | 1.1.1 | 框架内置示例 mod，声明依赖 `health` / `shell` / `item` 三项能力 |
 | ShellHUD Trainer | 0.2.0 | 九项功能不变，全面走 API |
 
 适配游戏 2.2.0.6 / Godot 4.1.1。游戏更新后先看 `last_session.json` 的 `features` 与 `modcore.log`，能修的在 `api.gd` 里修。
