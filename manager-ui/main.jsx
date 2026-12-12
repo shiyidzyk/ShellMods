@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ContextMenu, Dialog, Glass, SearchField, Select, Switch } from 'glisse';
+import { Button, ContextMenu, Dialog, Glass, SearchField, SegmentedControl, Switch } from 'glisse';
 
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const THEME_KEY = 'shellmods-theme';
@@ -525,7 +525,7 @@ function App() {
                 onValueChange={setLogFilter}
                 onKeyDown={(e) => { if (e.key === 'Enter') loadLog(); }}
               />
-              <Select aria-label="读取行数" items={LOG_LINE_ITEMS} value={logLines} onValueChange={setLogLines} />
+              <SegmentedControl aria-label="读取行数" items={LOG_LINE_ITEMS} value={logLines} onValueChange={setLogLines} />
               <Button variant="filled" loading={!!busy.log} onClick={loadLog}>读取</Button>
             </div>
           </div>

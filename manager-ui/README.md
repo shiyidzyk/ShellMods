@@ -30,7 +30,7 @@ npm run build
 - 不要给 `html` 加 `scrollbar-gutter`。Glisse 的弹窗打开时会补一段右边距来抵消滚动条，两者叠加会让页面横向跳动。
 - `node_modules/` 不提交，也不随 `_shellmods` 拷进游戏目录，所以本文件夹放在仓库根目录。
 - 整页右键菜单用 Glisse 的 `ContextMenu`：页面一份（`pageMenuItems`），每个 mod 行再各一份（`modMenuItems`），内层先触发并 `preventDefault()`，外层看到 `defaultPrevented` 就不再开自己的菜单。`onContextMenu` 里给输入框、日志区 `preventDefault()` 是为了放行浏览器自带菜单（要复制粘贴）。
-- 原生 `<select>` 展开的选项列表由浏览器绘制，深色下会沿用页面的白字、却给白色底。`style.css` 里显式钉住 `select option` 的 `background-color` 和 `color` 就是为了这个，不要删。
+- 行数这种「几个里选一个」用 `SegmentedControl`，别用 `Select`：`Select` 弹的是浏览器自己的列表，方角白边、深色下还会白底白字，跟玻璃风格接不上。
 
 ## 第三方组件
 

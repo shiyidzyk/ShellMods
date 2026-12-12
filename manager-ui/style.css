@@ -348,14 +348,6 @@ h2 {
 /* 右键菜单会关掉文字选中，日志和输入框要留着自己选、自己复制 */
 .log, .log *, input, textarea { user-select: text; }
 
-/* 下拉的行数列表是浏览器画的原生菜单：深色下它会沿用页面文字色（白），
-   而列表底色由系统给成白色，字就看不见了。这里把选项的底色和字色都钉死。 */
-select option,
-.lg-select option {
-  background-color: var(--bg);
-  color: var(--lg-foreground);
-}
-
 /* ---------- 页脚 ---------- */
 
 .foot {
