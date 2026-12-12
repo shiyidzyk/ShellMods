@@ -16,7 +16,7 @@ Buckshot Roulette 的 Mod 框架（ModCore）与本地网页管理器。
 - 非官方作品，与 Buckshot Roulette 的开发者、发行方及 Steam 无隶属、合作或背书关系，未获授权。
 - 分发物不含任何游戏本体文件、美术、音频或存档，使用需自备正版游戏。
 - 属于注入式修改（autoload）：可能造成游戏崩溃、存档 / 成就 / 统计异常。使用前请备份存档，风险自负。
-- 联机对局中，框架与 mod 只读取本机内存中已有的数据：所有写入接口返回 `false`，`mp_*` 只读接口可用。联机使用可能违背其他玩家的预期或平台规则，是否使用由你判断并承担后果。
+- 联机对局中，框架与 mod 只读取本机内存中已有的数据，写操作一律被拒绝（返回 `false` 或 `-1`），只有 `mp_*` 只读接口可用。联机使用可能与同桌玩家的预期不符或违反平台规则，是否使用由你判断并承担后果。
 - 按现状提供，不提供任何明示或默示担保。
 
 ---
@@ -51,6 +51,7 @@ ShellMods/
 │  ├─ manager/                      本地网页管理器
 │  │  ├─ manager.cmd                启动入口
 │  │  ├─ server.ps1                 本地服务
+│  │  ├─ manager.ps1                旧 WinForms 界面的实现
 │  │  ├─ index.html / style.css / app.js   已打包的前端
 │  │  └─ manager-legacy.cmd         旧的 WinForms 界面（备用）
 │  └─ mods/                         放 mod 的目录，本仓库内为空
@@ -65,7 +66,7 @@ ShellMods/
 可以做的事：
 
 - 列出 `mods/` 下的 mod，开关即写 `mods.json`，**下次启动游戏生效**。
-- 导入 `.zip`：包内必须有 `mod.json` 与 `mod.api.json`，且 `mod.api.json` 的 `api` 为 `shellmods`、`api_version` 为 `1`；不合规的包拒绝导入，但该 mod 仍会列出并标注原因。
+- 导入 `.zip`：包内必须有 `mod.json` 与 `mod.api.json`，且 `mod.api.json` 的 `api` 为 `shellmods`、`api_version` 为 `1`；不合规的包直接拒绝，不会写进 `mods/`。已经放进 `mods/` 但缺声明或声明不符的 mod 仍会列出，并标注原因。
 - 删除 mod、安装 / 修复 / 卸载框架（只改动 `override.cfg` 里的 `ModCore=` 行）。
 - 查看 `last_session.json`：上次的能力快照、各 mod 加载结果与原因、热键冲突。
 - 查看 `modcore.log` 尾部并按关键词过滤、启动游戏、打开游戏目录或 `mods/` 目录。
@@ -107,7 +108,7 @@ _shellmods/mods/mymod/
 
 | 字段 | 说明 |
 | --- | --- |
-| `id` | 唯一标识，只能用字母、数字、下划线、点、短横线，1–64 字符 |
+| `id` | 唯一标识；经管理器导入时校验为字母、数字、下划线、点、短横线，1–64 字符（手动拷入目录不做校验） |
 | `name` | 显示名 |
 | `version` | 你的版本号，只用于显示与日志 |
 | `entry` | 入口脚本，相对 mod 目录 |
@@ -115,7 +116,7 @@ _shellmods/mods/mymod/
 | `requires` | 需要的 API 能力名，见下文「API v1」 |
 | `default_enabled` | `mods.json` 里没有记录时默认是否启用 |
 
-`requires` 的语义：这些能力**没就绪时 mod 不加载，但会被记为待加载**。ModCore 在启动时 API 通常还未就绪（要进入对局才能读到游戏数据），等 `features()` 里出现所需能力后会自动重试加载；能力始终不出现，则在 `last_session.json` 里留下 `missing features: ...`。
+`requires` 的语义：这些能力**没就绪时 mod 不加载，但会记为待加载状态**。ModCore 在启动时 API 通常还未就绪（要进入对局才能读到游戏数据），等 `features()` 里出现所需能力后会自动重试加载；能力始终不出现，则在 `last_session.json` 里留下 `missing features: ...`。
 
 ### mod.api.json
 
@@ -166,17 +167,18 @@ func _input(event: InputEvent) -> void:
 | 分组 | 方法 |
 | --- | --- |
 | 状态 | `ready()` `is_multiplayer()` `features()` `feature(name)` |
-| 血量 | `hp(side)` `set_hp(side, v)` `max_hp()` `lock_hp(v)` `unlock_hp()` `locked()` `is_final_round()` `kill_dealer()` |
-| 弹仓 | `shell_count()` `shell_types()` `shell_type(i)` `shell_set(i, t)` `shell_flip(i)` `shell_set_all(t)` `shell_set_range(a, b, t)` `sync_dealer_known()` `sync_dealer_known_all()` `eject_shell()` |
-| 道具 | `grant_item(id)` `trigger_item(id)` `use_medicine()` `saw_off()` `cuff_dealer()` |
+| 血量 | `hp(side)` `set_hp(side, v)` `max_hp()` `lock_hp(side, v)` `unlock_hp(side)` `locked(side)` `is_final_round()` `kill_dealer()` |
+| 弹仓 | `shell_count()` `shell_types()` `shell_type(i)` `shell_set(i, kind)` `shell_flip(i)` `shell_set_all(kind)` `shell_set_range(kind, from, count)` `sync_dealer_known(i, known)` `sync_dealer_known_all(known)` `eject_shell()` |
+| 道具 | `item_ids()` `item_label(id)` `grant_item(id)` `trigger_item(id)` `use_medicine()` `saw_off(on)` `cuff_dealer(on)` |
 | 统计 | `beer_drank()` `ejects()` `is_beer_eject()` |
 | 交互 | `freeze_interaction(on)` `set_mouse_visible(on)` `rescue_cursor()` |
 | 联机只读 | `mp_active()` `mp_sequence_visible()` `mp_sequence_in_shotgun()` `mp_length_on_outcome()` `mp_shooter_shell()` `mp_shell_to_eject()` `mp_round_index()` `mp_phone()` `mp_props()` `mp_prop_state(p)` `mp_item_active_id()` `mp_item_kind(p)` |
 
-- `side` 取 `api.SIDE_PLAYER` 或 `api.SIDE_DEALER`。
-- `grant_item(id)` 失败码：`-1` 通用失败、`-2` 格子已满、`-3` 资源不足。
+- `side` 取 `api.SIDE_PLAYER` 或 `api.SIDE_DEALER`；`kind` 取 `"live"` 或 `"blank"`。
+- `shell_set_range(kind, from, count)` 的 `count` 取负值表示一直改到末尾；`shell_set_all(kind)` 等同于改整条弹仓。
+- `grant_item(id)` 成功时返回落到的格子序号，失败返回负值：`-1` 通用失败、`-2` 格子已满、`-3` 缺少资源。
 - `features()` 的键：`health`、`shell`、`item`、`stats`、`mp_read`、`turn`、`camera`。`camera` 在当前版本恒为 `false`（未实现自由视角）。
-- 联机对局中所有写入类方法返回 `false`；只有 `mp_*` 只读方法可用。
+- 联机对局中写操作一律被拒绝：布尔返回的方法返回 `false`，`shell_set_all`、`shell_set_range`、`grant_item` 返回 `-1`，`shell_flip` 返回未改动的值；只有 `mp_*` 只读方法可用。
 
 ## 版本与适配
 
