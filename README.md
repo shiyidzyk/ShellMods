@@ -198,6 +198,7 @@ func _input(event: InputEvent) -> void:
 ## 相关项目
 
 - [ShellHUD](https://github.com/shiyidzyk/ShellHUD) — 基于本框架的 HUD，显示血量、弹仓序列与道具事件。
+- [ShellHUD Trainer](https://github.com/shiyidzyk/ShellHUD-Trainer) — 基于本框架的单机修改器（血量 / 弹仓 / 道具）。
 
 ## 许可
 
