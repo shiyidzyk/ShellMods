@@ -16,12 +16,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true">
-  <div class="ambient-gl" id="ambientGl"></div>
-  <div class="ambient-grid"></div>
-  <div class="ambient-vignette"></div>
-  <div class="ambient-noise"></div>
-</div>
+<div class="ambient" aria-hidden="true"></div>
 <main class="page">
 
   <header class="top">
@@ -31,6 +26,7 @@
       <p class="sub">MODCORE <span id="coreVer">--</span> · API v1 · PORT <span id="port">--</span></p>
     </div>
     <div class="status-rail">
+      <div class="shells" id="shells" aria-label="状态检查"></div>
       <div id="framePill" class="pill pill-warn" role="status" tabindex="0">正在读取状态…</div>
       <button type="button" class="theme-btn" id="themeBtn" aria-label="切换深浅色">深色</button>
     </div>
@@ -107,9 +103,7 @@
         <button type="button" class="btn" id="btnLog">读取</button>
       </div>
     </div>
-    <div class="log-wrap">
-      <pre class="log" id="logView" tabindex="0">点「读取」查看日志尾部。</pre>
-    </div>
+    <pre class="log" id="logView" tabindex="0">点「读取」查看日志尾部。</pre>
   </section>
 
   <footer class="foot">
@@ -120,7 +114,6 @@
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
 <div class="modal" id="modal" aria-hidden="true">
   <div class="modal-scrim" data-act="cancel"></div>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
@@ -133,7 +126,6 @@
     </div>
   </div>
 </div>
-<script src="/vendor/color4bg.ambient-light.min.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

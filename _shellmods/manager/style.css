@@ -9,13 +9,6 @@
   --fg-dim: #9aa4b0;
   --fg-mute: #737d89;
 
-  /* 自适应文字：由 app.js 按背景亮度改写，默认等于主题色 */
-  --fg-live: var(--fg);
-  --fg-dim-live: var(--fg-dim);
-  --fg-mute-live: var(--fg-mute);
-  --halo-alpha: 0.08;
-  --halo-rgb: 0, 0, 0;
-
   --glass: rgba(22, 25, 30, 0.54);
   --glass-strong: rgba(12, 14, 17, 0.78);
   --glass-inset: rgba(255, 255, 255, 0.035);
@@ -58,8 +51,6 @@
   --fg-dim: #4d5763;
   --fg-mute: #68737f;
 
-  --halo-rgb: 255, 255, 255;
-
   --glass: rgba(255, 255, 255, 0.72);
   --glass-strong: rgba(255, 255, 255, 0.86);
   --glass-inset: rgba(15, 20, 28, 0.04);
@@ -94,7 +85,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  /* 永久预留竖向滚动条槽位：弹窗锁滚动时不会因为滑条消失而让整页横跳 */
+  /* 常驻滚动条槽位：弹窗锁滚动时整页不会横向跳动 */
   scrollbar-gutter: stable;
 }
 
@@ -102,22 +93,22 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--bg-deep);
-  color: var(--fg-live);
+  color: var(--fg);
   font: 13px/1.55 var(--font);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  transition: color 0.9s linear;
 }
 
-/* ---------- 环境光层（color4bg 动态光带 + CSS 降级） ---------- */
+/* ---------- 环境光层 ---------- */
 
 .ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  overflow: hidden;
   background:
+    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 64px),
     radial-gradient(1280px 760px at 8% -14%, var(--glow-warm), transparent 64%),
     radial-gradient(980px 620px at 52% 34%, var(--glow-warm-2), transparent 66%),
     radial-gradient(780px 1040px at 50% 24%, var(--glow-neutral), transparent 72%),
@@ -126,36 +117,20 @@ body {
     var(--bg-deep);
 }
 
-.ambient-gl {
+.ambient::before {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
-  opacity: 0.94;
-}
-
-.ambient-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background:
-    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 64px),
-    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 64px);
-}
-
-.ambient-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: radial-gradient(ellipse at 50% 42%, transparent 38%, var(--vignette) 100%);
-}
-
-.ambient-noise {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  opacity: 0.05;
+  opacity: 0.055;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 160px 160px;
+}
+
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, transparent 42%, var(--vignette) 100%);
 }
 
 /* ---------- 骨架 ---------- */
@@ -185,9 +160,7 @@ body {
   font: 10.5px/1 var(--mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--fg-mute-live);
-  transition: color 0.9s linear;
-  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
+  color: var(--fg-mute);
 }
 
 h1 {
@@ -196,19 +169,16 @@ h1 {
   line-height: 1.18;
   font-weight: 600;
   letter-spacing: -0.01em;
-  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
 .sub {
   margin: 7px 0 0;
-  color: var(--fg-dim-live);
+  color: var(--fg-dim);
   font: 11.5px/1.5 var(--mono);
   letter-spacing: 0.02em;
-  transition: color 0.9s linear;
-  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
-.sub span { color: var(--fg-live); }
+.sub span { color: var(--fg); }
 
 .status-rail {
   position: relative;
@@ -241,6 +211,43 @@ h1 {
   70%  { transform: translateX(260%); opacity: 0; }
   100% { transform: translateX(260%); opacity: 0; }
 }
+
+/* 四颗弹仓：实弹=暖红实心，空包=冷蓝空心 */
+.shells {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.shell {
+  display: block;
+  width: 8px;
+  height: 15px;
+  border-radius: 3px 3px 2px 2px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  position: relative;
+}
+
+.shell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 4px;
+  border-radius: 0 0 2px 2px;
+  background: var(--line-strong);
+  opacity: 0.55;
+}
+
+.shell.is-loaded {
+  border-color: var(--danger);
+  background: var(--danger);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28);
+}
+
+.shell.is-loaded::after { background: rgba(255, 255, 255, 0.28); opacity: 1; }
 
 .theme-btn {
   height: 26px;
@@ -634,13 +641,11 @@ h2::before {
 
 .foot {
   padding: 2px 4px 0;
-  color: var(--fg-mute-live);
+  color: var(--fg-mute);
   font: 11px/1.7 var(--mono);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transition: color 0.9s linear;
-  text-shadow: 0 1px 3px rgba(var(--halo-rgb), var(--halo-alpha));
 }
 
 .foot p { margin: 0; }
@@ -695,9 +700,7 @@ h2::before {
 }
 
 /* ---------- 模态确认框 ---------- */
-
 body.modal-open { overflow: hidden; }
-
 .modal {
   position: fixed;
   inset: 0;
@@ -706,7 +709,6 @@ body.modal-open { overflow: hidden; }
   place-items: center;
   pointer-events: none;
 }
-
 .modal-scrim {
   position: absolute;
   inset: 0;
@@ -714,7 +716,6 @@ body.modal-open { overflow: hidden; }
   backdrop-filter: blur(0px);
   transition: background-color 0.2s linear, backdrop-filter 0.2s linear;
 }
-
 .modal-box {
   position: relative;
   width: min(420px, calc(100vw - 32px));
@@ -731,23 +732,19 @@ body.modal-open { overflow: hidden; }
     opacity 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
     transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-
 .modal.is-open { pointer-events: auto; }
 .modal.is-open .modal-scrim { background: rgba(6, 8, 12, 0.16); backdrop-filter: blur(8px); }
 .modal.is-open .modal-box { opacity: 1; transform: scale(1); }
-
 .modal.is-closing .modal-scrim {
   background: rgba(6, 8, 12, 0);
   backdrop-filter: blur(0px);
   transition: background-color 0.18s linear, backdrop-filter 0.18s linear;
 }
-
 .modal.is-closing .modal-box {
   opacity: 0;
   transform: scale(0.9);
   transition: opacity 0.18s ease-in, transform 0.18s ease-in;
 }
-
 .modal-kicker {
   margin: 0 0 8px;
   font: 10px/1 var(--mono);
@@ -755,165 +752,21 @@ body.modal-open { overflow: hidden; }
   text-transform: uppercase;
   color: var(--accent);
 }
-
 .modal-title {
   font-size: 17px;
   line-height: 1.35;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-
 .modal-body {
   margin: 9px 0 0;
   color: var(--fg-dim);
   font: 12.5px/1.6 var(--font);
   overflow-wrap: anywhere;
 }
-
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
-}
-
-/* ---------- 玻璃边缘随背景泛光 ---------- */
-
-/* 四个边的颜色由 app.js 写入；登记成可过渡的类型，颜色才能平滑渐变而不是跳变。不继承：变量只写在发光层自己身上，过渡时不用每帧重算整块玻璃里的文字 */
-@property --glow-t { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
-@property --glow-r { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
-@property --glow-b { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
-@property --glow-l { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
-@property --glow-c { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
-@property --glow-k { syntax: "<number>"; inherits: false; initial-value: 0; }
-
-.log-wrap { position: relative; }
-
-.card, .btn, .theme-btn, .pill, .dropzone, .feat, .log-wrap {
-  position: relative;
-  --glow-s: 8px;
-  --glow-cr: 14px;
-  --glow-fade: 16px;
-}
-
-.btn, .theme-btn, .pill { --glow-s: 5px; --glow-cr: 6px; --glow-fade: 8px; }
-.feat { --glow-s: 6px; --glow-cr: 8px; --glow-fade: 10px; }
-.modal-box { --glow-s: 9px; --glow-cr: 14px; --glow-fade: 16px; }
-
-/* 1px 彩色边线，正好盖在原有边框上 */
-.glow-line {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  display: block;
-  pointer-events: none;
-  border-radius: inherit;
-  background: conic-gradient(from 0deg, var(--glow-t), var(--glow-r), var(--glow-b), var(--glow-l), var(--glow-t));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  transition:
-    --glow-t 0.8s linear,
-    --glow-r 0.8s linear,
-    --glow-b 0.8s linear,
-    --glow-l 0.8s linear;
-}
-
-/* 外晕：每条边一条向外渐隐的色带（不用 filter: blur，省性能）。
-   这条边的光越亮，色带越厚；两端渐隐，圆角处不堆叠。 */
-.glow-halo {
-  position: absolute;
-  display: block;
-  pointer-events: none;
-  z-index: -1;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
-  mask: linear-gradient(90deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
-  transition:
-    --glow-c 0.8s linear,
-    --glow-k 0.8s linear;
-}
-
-.glow-halo[data-side="t"],
-.glow-halo[data-side="b"] {
-  left: var(--glow-cr);
-  right: var(--glow-cr);
-}
-
-.glow-halo[data-side="l"],
-.glow-halo[data-side="r"] {
-  top: var(--glow-cr);
-  bottom: var(--glow-cr);
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
-  mask-image: linear-gradient(180deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
-}
-
-.glow-halo[data-side="t"] {
-  bottom: 100%;
-  height: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
-  background: linear-gradient(to bottom, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
-}
-
-.glow-halo[data-side="r"] {
-  left: 100%;
-  width: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
-  background: linear-gradient(to left, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
-}
-
-.glow-halo[data-side="b"] {
-  top: 100%;
-  height: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
-  background: linear-gradient(to top, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
-}
-
-.glow-halo[data-side="l"] {
-  right: 100%;
-  width: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
-  background: linear-gradient(to right, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
-}
-
-/* 按钮、标签、读数块数量多：带遮罩的色带每一帧都要重绘，实测会掉帧。
-   这些小控件改用不带遮罩的径向渐变，中间亮、两端自然收掉。 */
-.btn > .glow-halo,
-.theme-btn > .glow-halo,
-.pill > .glow-halo,
-.feat > .glow-halo {
-  -webkit-mask: none;
-  mask: none;
-}
-
-.btn > .glow-halo[data-side="t"],
-.theme-btn > .glow-halo[data-side="t"],
-.pill > .glow-halo[data-side="t"],
-.feat > .glow-halo[data-side="t"] {
-  background: radial-gradient(ellipse 50% 100% at 50% 0%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
-}
-
-.btn > .glow-halo[data-side="r"],
-.theme-btn > .glow-halo[data-side="r"],
-.pill > .glow-halo[data-side="r"],
-.feat > .glow-halo[data-side="r"] {
-  background: radial-gradient(ellipse 100% 50% at 100% 50%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
-}
-
-.btn > .glow-halo[data-side="b"],
-.theme-btn > .glow-halo[data-side="b"],
-.pill > .glow-halo[data-side="b"],
-.feat > .glow-halo[data-side="b"] {
-  background: radial-gradient(ellipse 50% 100% at 50% 100%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
-}
-
-.btn > .glow-halo[data-side="l"],
-.theme-btn > .glow-halo[data-side="l"],
-.pill > .glow-halo[data-side="l"],
-.feat > .glow-halo[data-side="l"] {
-  background: radial-gradient(ellipse 100% 50% at 0% 50%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
-}
-
-/* 状态条自身会裁切溢出，里面的标签和主题按钮只留边线 */
-.status-rail .glow-halo { display: none; }
-
-@media (forced-colors: active) {
-  .glow-line, .glow-halo { display: none; }
 }

@@ -702,8 +702,6 @@ while (-not $Ctx.Stop) {
             Send-File $res (Join-Path $Ctx.ManagerDir 'style.css') 'text/css; charset=utf-8'
         } elseif ($req.HttpMethod -eq 'GET' -and $path -eq '/app.js') {
             Send-File $res (Join-Path $Ctx.ManagerDir 'app.js') 'application/javascript; charset=utf-8'
-        } elseif ($req.HttpMethod -eq 'GET' -and $path -eq '/vendor/color4bg.ambient-light.min.js') {
-            Send-File $res (Join-Path $Ctx.ManagerDir 'vendor\color4bg.ambient-light.min.js') 'application/javascript; charset=utf-8'
         } elseif ($path -eq '/favicon.ico') {
             $res.StatusCode = 204
             $res.KeepAlive = $false

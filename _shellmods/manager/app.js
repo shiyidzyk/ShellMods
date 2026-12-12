@@ -9,6 +9,7 @@
     frameHint: el('frameHint'),
     coreVer: el('coreVer'),
     port: el('port'),
+    shells: el('shells'),
     themeBtn: el('themeBtn'),
     modsHint: el('modsHint'),
     modList: el('modList'),
@@ -44,346 +45,62 @@
     if (persist) {
       try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
     }
-    applyAmbient(theme);
-    applyTextTone(theme);
   }
 
-  /* ---------------- 动态背景（color4bg Ambient Light，MIT） ---------------- */
+  let toastTimer = 0;
 
-  // 出厂 speed 是 500（u_time = frame / speed），数值越大越慢。
-  // 不用 update('speed', v)：它的映射是 (4900-400v)/9，最慢只到 544，几乎调不动。
-  const AMBIENT_SPEED = 1500;
+  function toast(message, bad) {
+    const t = els.toast;
+    t.textContent = message;
+    t.classList.toggle('bad', !!bad);
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
 
-  const AMBIENT = {
-    dark: {
-      colors: ['#0a0c0f', '#2b1216', '#0d2f40', '#1f6d86', '#0a0c0f'],
-      brightness: 0.32,
-      darkness: 0.03,
-    },
-    light: {
-      colors: ['#f2f5f8', '#f4e3de', '#dfeef7', '#f3ece0', '#ffffff', '#eaf0f6'],
-      brightness: 0.26,
-      darkness: 0.87,
-    },
-  };
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-  let ambientBg = null;
-
-  function ambientAllowed() {
-    if (!(window.Color4Bg && Color4Bg.AmbientLightBg)) return false;
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = { 'X-ModCore-Token': token };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let res;
     try {
-      return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch (e) {
-      return true;
-    }
-  }
-
-  function applyAmbient(theme) {
-    const cfg = AMBIENT[theme] || AMBIENT.dark;
-    if (!ambientBg) {
-      if (!ambientAllowed()) return;
-      try {
-        ambientBg = new Color4Bg.AmbientLightBg({
-          dom: 'ambientGl',
-          colors: cfg.colors,
-          seed: 20261211,
-          loop: true,
-        });
-      } catch (e) {
-        ambientBg = null;
-        return;
-      }
-    }
-    try {
-      ambientBg.colors(cfg.colors);
-      ambientBg.update('brightness', cfg.brightness);
-      ambientBg.update('darkness', cfg.darkness);
-      ambientBg.speed = AMBIENT_SPEED;
-    } catch (e) { }
-
-    if (!ambientBg._shellSampled) {
-      ambientBg._shellSampled = true;
-      const baseUpdate = ambientBg._update;
-      ambientBg._update = (now) => {
-        baseUpdate(now);
-        // 每 30 帧（约 0.5s）量一次背景亮度，跟着调裸背景上的文字
-        if (ambientBg.frame % 30 === 0) {
-          measureAndTone();
-          glowTick();
-        }
-      };
-    }
-  }
-
-  /* ---------------- 自适应文字（裸背景上的字随亮度变化） ---------------- */
-
-  const TEXT_TONE = {
-    dark: {
-      fg: ['#e8ecf1', '#ffffff'],
-      dim: ['#9aa4b0', '#eef1f5'],
-      mute: ['#737d89', '#ccd3db'],
-      halo: [0.08, 0.40],
-    },
-    light: {
-      fg: ['#14171b', '#04060a'],
-      dim: ['#4d5763', '#171c23'],
-      mute: ['#68737f', '#2b323a'],
-      halo: [0.04, 0.20],
-    },
-  };
-
-  let textToneT = 0;
-
-  function hexToRgb(hex) {
-    const h = String(hex).replace('#', '');
-    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-    return [
-      parseInt(full.slice(0, 2), 16),
-      parseInt(full.slice(2, 4), 16),
-      parseInt(full.slice(4, 6), 16),
-    ];
-  }
-
-  function mixHex(a, b, t) {
-    const ca = hexToRgb(a);
-    const cb = hexToRgb(b);
-    const out = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
-    return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('');
-  }
-
-  function applyTextTone(theme) {
-    const tone = TEXT_TONE[theme] || TEXT_TONE.dark;
-    const root = document.documentElement;
-    const t = Math.min(1, Math.max(0, textToneT));
-    root.style.setProperty('--fg-live', mixHex(tone.fg[0], tone.fg[1], t));
-    root.style.setProperty('--fg-dim-live', mixHex(tone.dim[0], tone.dim[1], t));
-    root.style.setProperty('--fg-mute-live', mixHex(tone.mute[0], tone.mute[1], t));
-    root.style.setProperty('--halo-alpha', (tone.halo[0] + (tone.halo[1] - tone.halo[0]) * t).toFixed(3));
-  }
-
-  // 直接从 WebGL 后备缓冲取两条窄带（页头、页脚裸字所在位置）的平均亮度。
-  // 只在渲染后同一帧里读，缓冲还没被清；两条窄带每 0.5s 各读一次，开销可忽略。
-  const lumaState = { baseline: null };
-
-  function bandLuma(gl, frac) {
-    const W = gl.drawingBufferWidth;
-    const H = gl.drawingBufferHeight;
-    if (!W || !H) return 0;
-    const bandH = Math.max(2, Math.round(H * 0.006));
-    const yTop = Math.min(H - bandH, Math.max(0, Math.round(frac * H)));
-    const glY = H - yTop - bandH;
-    const buf = new Uint8Array(W * bandH * 4);
-    gl.readPixels(0, glY, W, bandH, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-    const stepX = Math.max(1, Math.floor(W / 96));
-    let sum = 0;
-    let n = 0;
-    for (let y = 0; y < bandH; y += 2) {
-      for (let x = 0; x < W; x += stepX) {
-        const i = (y * W + x) * 4;
-        sum += 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2];
-        n++;
-      }
-    }
-    return n ? sum / n / 255 : 0;
-  }
-
-  function measureAndTone() {
-    if (!ambientBg || !ambientBg.gl) return;
-    try {
-      const gl = ambientBg.gl;
-      if (gl.isContextLost && gl.isContextLost()) return;
-      const luma = Math.max(bandLuma(gl, 0.10), bandLuma(gl, 0.97));
-      // 用缓慢的基线（时间常数约 5 秒）当作“当前正常亮度”，
-      // 光带扫过时相对基线偏离多少，就把字往高对比方向推多少。
-      if (lumaState.baseline === null) {
-        lumaState.baseline = luma;
-      } else {
-        lumaState.baseline = lumaState.baseline * 0.94 + luma * 0.06;
-      }
-      const theme = currentTheme();
-      const dev = theme === 'light' ? lumaState.baseline - luma : luma - lumaState.baseline;
-      textToneT = Math.min(1, Math.max(0, dev / 0.10));
-      applyTextTone(theme);
-    } catch (e) { }
-  }
-
-  /* ---------------- 玻璃边缘随背景泛光 ---------------- */
-
-  // 做法：把动态背景缩成一张很小的图，每隔约 0.5s 读一次每块玻璃四条边外侧的颜色，
-  // 写进 4 个可过渡的颜色变量（--glow-t/r/b/l），由 CSS 画成 1px 彩色边线 + 模糊外晕。
-  const GLOW_SELECTOR = '.card, .modal-box, .dropzone, .log-wrap, .feat, .btn, .theme-btn, .pill';
-  const GLOW_SIDES = ['--glow-t', '--glow-r', '--glow-b', '--glow-l'];
-  const GLOW_W = 192;
-
-  let glowThumbCanvas = null;
-  let glowThumbCtx = null;
-  let glowThumbH = 0;
-  let glowThumb = null; // 最近一次的缩略图像素，列表重绘后可直接复用
-
-  function glowClamp(v) {
-    return v < 0 ? 0 : v > 1 ? 1 : v;
-  }
-
-  function glowCapture() {
-    if (!ambientBg || !ambientBg.gl) return false;
-    const src = ambientBg.gl.canvas;
-    if (!src || !src.width || !src.height) return false;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    if (!vw || !vh) return false;
-    const h = Math.max(8, Math.round(GLOW_W * vh / vw));
-    if (!glowThumbCanvas) {
-      glowThumbCanvas = document.createElement('canvas');
-      glowThumbCanvas.width = GLOW_W;
-      glowThumbCtx = glowThumbCanvas.getContext('2d', { willReadFrequently: true });
-    }
-    if (glowThumbCanvas.height !== h) glowThumbCanvas.height = h;
-    if (!glowThumbCtx) return false;
-    glowThumbH = h;
-    try {
-      // 必须和渲染在同一帧里读，否则后备缓冲可能已被清空
-      glowThumbCtx.clearRect(0, 0, GLOW_W, h);
-      glowThumbCtx.drawImage(src, 0, 0, GLOW_W, h);
-      glowThumb = glowThumbCtx.getImageData(0, 0, GLOW_W, h).data;
-    } catch (e) {
-      glowThumb = null;
-      return false;
-    }
-    return true;
-  }
-
-  // 背景层外面还压着一层暗角（.ambient-vignette，边缘最多压暗 60%），
-  // 直接读画布会比肉眼看到的亮，这里按同样规律把取到的颜色压回去。
-  function glowPixel(x, y) {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const px = glowClamp(x / vw) * vw;
-    const py = glowClamp(y / vh) * vh;
-    const tx = Math.round(glowClamp(x / vw) * (GLOW_W - 1));
-    const ty = Math.round(glowClamp(y / vh) * (glowThumbH - 1));
-    const i = (ty * GLOW_W + tx) * 4;
-    const cx = vw / 2;
-    const cy = vh * 0.42;
-    const rx = Math.SQRT2 * Math.max(cx, vw - cx);
-    const ry = Math.SQRT2 * Math.max(cy, vh - cy);
-    const d = Math.hypot((px - cx) / rx, (py - cy) / ry);
-    const dim = 1 - 0.6 * glowClamp((d - 0.38) / 0.62);
-    return [glowThumb[i] * dim, glowThumb[i + 1] * dim, glowThumb[i + 2] * dim];
-  }
-
-  // 由一个背景像素算出：泛光的色相（cR/cG/cB，0~1）和强度 k（0~1，越亮越接近 1）
-  function glowColor(px, light) {
-    const r = px[0] / 255;
-    const g = px[1] / 255;
-    const b = px[2] / 255;
-    const mx = Math.max(r, g, b);
-    const mn = Math.min(r, g, b);
-    const chroma = mx - mn;
-    let k;
-    let cr;
-    let cg;
-    let cb;
-    if (light) {
-      // 浅色背景本身很亮，用“有多彩”来衡量光带强弱
-      k = glowClamp((chroma - 0.015) / 0.09);
-      cr = chroma > 0.001 ? (r - mn) / chroma : 1;
-      cg = chroma > 0.001 ? (g - mn) / chroma : 1;
-      cb = chroma > 0.001 ? (b - mn) / chroma : 1;
-    } else {
-      // 深色背景接近纯黑，用“最亮的通道有多亮”来衡量
-      k = glowClamp((mx - 0.045) / 0.20);
-      cr = mx > 0.001 ? r / mx : 1;
-      cg = mx > 0.001 ? g / mx : 1;
-      cb = mx > 0.001 ? b / mx : 1;
-    }
-    // 接近灰白的地方不要带随机色相，往白色靠
-    const sat = mx > 0.001 ? chroma / mx : 0;
-    const neutral = (1 - glowClamp(sat / 0.25)) * 0.8;
-    return {
-      r: cr + (1 - cr) * neutral,
-      g: cg + (1 - cg) * neutral,
-      b: cb + (1 - cb) * neutral,
-      k,
-    };
-  }
-
-  function glowCss(c, alpha, lift) {
-    const to = (v) => Math.round(glowClamp(v + (1 - v) * lift) * 255);
-    return 'rgba(' + to(c.r) + ', ' + to(c.g) + ', ' + to(c.b) + ', ' + alpha.toFixed(3) + ')';
-  }
-
-  function glowAttach(host) {
-    if (host.querySelector(':scope > .glow-line')) return;
-    // 四条边各一条向外渐隐的色带；不用 filter: blur，实测 28 块玻璃同时模糊会明显掉帧
-    for (let s = 0; s < 4; s++) {
-      const halo = document.createElement('i');
-      halo.className = 'glow-halo';
-      halo.dataset.side = 'trbl'[s];
-      halo.setAttribute('aria-hidden', 'true');
-      host.appendChild(halo);
-    }
-    const line = document.createElement('i');
-    line.className = 'glow-line';
-    line.setAttribute('aria-hidden', 'true');
-    host.appendChild(line);
-  }
-
-  function glowScan() {
-    if (!glowThumb) return;
-    const light = currentTheme() === 'light';
-    const modalOpen = els.modal.classList.contains('is-open');
-    const list = document.querySelectorAll(GLOW_SELECTOR);
-    const vh = window.innerHeight;
-    const pad = 8; // 取色点在边线外侧多远
-    for (let n = 0; n < list.length; n++) {
-      const host = list[n];
-      glowAttach(host);
-      const rect = host.getBoundingClientRect();
-      // 整块在屏幕外的不取色，保留上一次的颜色
-      if (!rect.width || rect.bottom < 0 || rect.top > vh) continue;
-      if (host.classList.contains('modal-box') && !modalOpen) continue;
-      const line = host.querySelector(':scope > .glow-line');
-      if (!line) continue;
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const colors = [
-        glowColor(glowPixel(cx, rect.top - pad), light),
-        glowColor(glowPixel(rect.right + pad, cy), light),
-        glowColor(glowPixel(cx, rect.bottom + pad), light),
-        glowColor(glowPixel(rect.left - pad, cy), light),
-      ];
-      // 变量直接写在发光层上（不继承），过渡期间每帧只重算这几层
-      const halos = host.querySelectorAll(':scope > .glow-halo');
-      for (let s = 0; s < 4; s++) {
-        const c = colors[s];
-        // 边线比外晕更实一些
-        const alpha = light ? 0.10 + 0.22 * c.k : 0.08 + 0.48 * c.k;
-        const haloAlpha = light ? 0.06 + 0.18 * c.k : 0.06 + 0.30 * c.k;
-        line.style.setProperty(GLOW_SIDES[s], glowCss(c, alpha, light ? 0 : 0.22));
-        // 这条边的光有多亮，同时决定外晕的透明度和色带厚薄
-        halos[s].style.setProperty('--glow-c', glowCss(c, haloAlpha, light ? 0 : 0.22));
-        halos[s].style.setProperty('--glow-k', c.k.toFixed(3));
-      }
-    }
-  }
-
-  function glowTick() {
-    if (!glowCapture()) return;
-    glowScan();
-  }
-
-  // 列表重绘、弹窗按钮换样式之后，新出现的玻璃要立刻补上发光层（颜色先用上一帧的）
-  let glowQueued = false;
-  try {
-    new MutationObserver(() => {
-      if (glowQueued) return;
-      glowQueued = true;
-      requestAnimationFrame(() => {
-        glowQueued = false;
-        glowScan();
+      res = await fetch('/api' + path, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        cache: 'no-store',
+        signal: controller.signal,
       });
-    }).observe(document.body, { childList: true, subtree: true });
-  } catch (e) { }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('服务 10 秒没有响应，可能已经卡死：请从托盘退出后重新运行 manager.cmd');
+      }
+      throw new Error('连不上本地服务：请确认管理器还在运行');
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.status === 403) throw new Error('token 无效，请从托盘或重新运行 manager.cmd 打开');
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!data) throw new Error('服务端返回了无法解析的内容（HTTP ' + res.status + '）');
+    return data;
+  }
+
+  function setBusy(btn, busy) {
+    if (!btn) return;
+    btn.disabled = !!busy;
+  }
 
   /* ---------------- 模态确认框 ---------------- */
 
@@ -469,61 +186,6 @@
     focusables[next].focus();
   });
 
-  let toastTimer = 0;
-
-  function toast(message, bad) {
-    const t = els.toast;
-    t.textContent = message;
-    t.classList.toggle('bad', !!bad);
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
-  }
-
-  function esc(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  async function api(path, options) {
-    const opts = options || {};
-    const headers = { 'X-ModCore-Token': token };
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    let res;
-    try {
-      res = await fetch('/api' + path, {
-        method: opts.method || 'GET',
-        headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        throw new Error('服务 10 秒没有响应，可能已经卡死：请从托盘退出后重新运行 manager.cmd');
-      }
-      throw new Error('连不上本地服务：请确认管理器还在运行');
-    } finally {
-      clearTimeout(timer);
-    }
-    if (res.status === 403) throw new Error('token 无效，请从托盘或重新运行 manager.cmd 打开');
-    let data = null;
-    try { data = await res.json(); } catch (e) { data = null; }
-    if (!data) throw new Error('服务端返回了无法解析的内容（HTTP ' + res.status + '）');
-    return data;
-  }
-
-  function setBusy(btn, busy) {
-    if (!btn) return;
-    btn.disabled = !!busy;
-  }
-
   /* ---------------- 渲染 ---------------- */
 
   const DECL_TEXT = {
@@ -591,6 +253,21 @@
     }).join('');
   }
 
+  function renderShells(d) {
+    const mods = d.mods || [];
+    const checks = [
+      { ok: !!d.framework.installed, label: '框架启用' },
+      { ok: mods.length > 0 && mods.every((m) => m.decl_state === 'declared'), label: 'mod 已声明' },
+      { ok: mods.length > 0 && mods.every((m) => m.runtime_ok === true), label: '运行正常' },
+      { ok: !!(d.log && d.log.exists), label: '日志可读' },
+    ];
+    const passed = checks.filter((c) => c.ok).length;
+    els.shells.innerHTML = checks.map((c) =>
+      '<i class="shell' + (c.ok ? ' is-loaded' : '') + '" title="' + c.label + (c.ok ? '：通过' : '：未通过') + '"></i>'
+    ).join('');
+    els.shells.setAttribute('aria-label', '状态检查 ' + passed + ' / 4 通过');
+  }
+
   function renderFramework(fw) {
     const pill = els.framePill;
     els.coreVer.textContent = fw.core_version;
@@ -654,6 +331,7 @@
       const r = await api('/state');
       if (!r.ok) throw new Error(r.error || '读取失败');
       const d = r.data;
+      renderShells(d);
       renderFramework(d.framework);
       renderMods(d.mods || []);
       renderSession(d.session);
