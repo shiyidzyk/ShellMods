@@ -40,6 +40,7 @@ ShellMods/                        ← 这个仓库
 │  └─ mods/
 │     ├─ shellhud/  hud.gd  + mod.json + mod.api.json    1.1.0  弹仓 HUD
 │     └─ trainer/   trainer.gd + mod.json + mod.api.json 0.2.0  修改器
+├─ manager-ui/                    管理器前端源码（React + Glisse），打包产物在 _shellmods/manager
 └─ docs/
 ```
 
@@ -147,7 +148,17 @@ func _input(event: InputEvent) -> void:
 
 安全：只绑回环；每次启动生成一次性 token，写操作必须带 `X-ModCore-Token`；服务常驻托盘，右键「退出」。重复双击 `manager.cmd` 只会再开一个浏览器页面。
 
-删除 mod 用页面内的确认弹窗，不调用浏览器自带的确认框；竖向滚动条槽位常驻，弹窗锁滚动时整页不会横向跳动。
+删除 mod 用 Glisse 的确认弹窗，不调用浏览器自带的确认框；弹窗打开时页面不会横向跳动。
+
+外观：界面用 React + [Glisse](https://github.com/0kzh/glisse)（Apple 风格的 Liquid Glass 组件库）写成，玻璃材质的按钮、开关、输入框、下拉、卡片和弹窗都由它绘制。默认深色，右上角按钮可切浅色（选择记在浏览器本地）；顶栏在页面滚动时停在顶部；背景是静止的淡彩渐变。
+
+源码在仓库根目录的 `manager-ui/`，打包后生成 `_shellmods/manager/` 下的 `index.html`、`style.css`、`app.js`，这三个文件已经提交，**使用管理器不需要 Node**。只有改界面时才需要重新打包：
+
+```
+cd manager-ui
+npm install
+npm run build
+```
 
 稳定性：监听器被瞬断（连接被重置、系统休眠后旧连接失效）会自己重建并继续服务，重建时间记在 `/api/health` 的 `recovered_at`；托盘退出立即结束进程，不再等后台线程。`manager.cmd` 若发现旧实例进程还在但端口无响应，会强杀旧进程后重新起一个。
 

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>恶魔轮盘 Mod 管理器</title>
+<script>
+  // 先于样式设置主题，避免刷新时闪一下另一种配色；默认深色
+  (function () {
+    var theme = 'dark';
+    try { if (localStorage.getItem('shellmods-theme') === 'light') theme = 'light'; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="root"><p class="boot">正在加载管理器…</p></div>
+<script src="/app.js"></script>
+</body>
+</html>

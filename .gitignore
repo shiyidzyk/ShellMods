@@ -17,3 +17,6 @@ _shellmods/manager/session.json
 _shellmods/manager/port.txt
 _shellmods/manager/game.txt
 trace.log
+
+# 管理器前端的依赖目录（打包产物已经入库，不需要提交依赖）
+manager-ui/node_modules/
