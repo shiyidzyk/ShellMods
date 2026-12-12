@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>恶魔轮盘 Mod 管理器</title>
+<script>
+  // 先于样式设置主题，避免刷新时闪一下另一种配色；默认深色
+  (function () {
+    var theme = 'dark';
+    try { if (localStorage.getItem('shellmods-theme') === 'light') theme = 'light'; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -15,7 +23,13 @@
       <h1>恶魔轮盘 Mod 管理器</h1>
       <p class="sub">ShellMods · ModCore <span id="coreVer">--</span> · API v1 · 端口 <span id="port">--</span></p>
     </div>
-    <div id="framePill" class="pill pill-warn" role="status">正在读取状态…</div>
+    <div class="top-right">
+      <div id="framePill" class="pill pill-warn" role="status">正在读取状态…</div>
+      <button type="button" class="btn btn-quiet btn-icon" id="btnTheme" aria-label="切换到浅色" title="切换到浅色">
+        <svg class="ic-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg>
+        <svg class="ic-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20.4 14.6A8.4 8.4 0 0 1 9.4 3.6a8.4 8.4 0 1 0 11 11z"/></svg>
+      </button>
+    </div>
   </header>
 
   <section class="card" aria-labelledby="h-framework">
