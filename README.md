@@ -1,63 +1,86 @@
-# ShellMods — Buckshot Roulette 通用 Mod 框架（ModCore）
+# ShellMods
 
-一个 autoload，一套语义 API，所有 mod 都挂在它下面。
+Buckshot Roulette 的 Mod 框架（ModCore）与本地网页管理器。
 
-游戏侧 `override.cfg` 里只有一行：
+- 游戏侧只用一个 autoload：`override.cfg` 里一行 `ModCore=`，指向 `_shellmods/core.gd`。
+- 所有游戏内部节点名、字段名集中在 `_shellmods/api.gd`（ShellMods API v1），mod 只调用 API。
+- 装 mod = 把文件夹放进 `_shellmods/mods/`；启停由 `mods.json` 控制，不需要改 `override.cfg`，也不需要每个 mod 自带安装脚本。
 
-```ini
-[autoload]
-
-ModCore="*D:/.../Buckshot Roulette_windows/_shellmods/core.gd"
-```
-
-装 mod = 把文件夹丢进 `_shellmods/mods/`，删 mod = 删文件夹。不用再动 `override.cfg`，不用再为每个 mod 写一套安装脚本。
+适用游戏：Buckshot Roulette **2.2.0.6**（Steam / Windows）　｜　引擎：Godot 4.1.1
+平台：仅 Windows（安装脚本为 PowerShell，管理器是本地 PowerShell 服务）
 
 ---
 
 ## 免责声明
 
-- 非官方作品，与 Buckshot Roulette 的开发者无关，未获其授权或背书。
-- 仅用于单机模式。检测到联机时框架只提供只读数据，所有写入接口直接拒绝。
-- 可能造成存档、成就、统计数据异常，使用前请自行备份存档。
-- 按现状提供，不作任何担保，使用后果自负。
-- 分发物不含任何游戏本体文件，需自备正版游戏。
+- 非官方作品，与 Buckshot Roulette 的开发者、发行方及 Steam 无隶属、合作或背书关系，未获授权。
+- 分发物不含任何游戏本体文件、美术、音频或存档，使用需自备正版游戏。
+- 属于注入式修改（autoload）：可能造成游戏崩溃、存档 / 成就 / 统计异常。使用前请备份存档，风险自负。
+- 联机对局中，框架与 mod 只读取本机内存中已有的数据：所有写入接口返回 `false`，`mp_*` 只读接口可用。联机使用可能违背其他玩家的预期或平台规则，是否使用由你判断并承担后果。
+- 按现状提供，不提供任何明示或默示担保。
 
 ---
+
+## 安装
+
+1. 关闭游戏。
+2. 双击 `install.cmd`；或手动执行 `powershell -ExecutionPolicy Bypass -File install.ps1 -GameDir "<游戏目录>\Buckshot Roulette_windows"`。
+3. 脚本做的事：备份 `override.cfg` → 把 `_shellmods/` 拷进游戏目录 → 写入唯一一行 `ModCore=` → 移除旧版独立 mod（`ShellHUD`、`ShellHUD_Trainer`）的目录与它们的 autoload 行（加 `-KeepLegacy` 则保留）。
+4. 启动游戏：`_shellmods/mods/` 里启用的 mod 会被加载。
+
+本仓库只含框架，不提供任何 mod：装完框架游戏里不会有可见变化，mod 需自行安装（把文件夹放进 `_shellmods/mods/`，或用管理器导入 `.zip`）。
+
+重复安装时已有的 `mods.json` 不会被覆盖，启用状态保留。
+
+## 卸载
+
+运行 `uninstall.cmd`：删掉 `override.cfg` 中的 `ModCore=` 行（`[autoload]` 因此变空时整段删除），再删 `_shellmods/`。加 `-KeepMods` 只删框架文件，保留 `mods/`。
 
 ## 目录结构
 
 ```
-ShellMods/                        ← 这个仓库
-├─ install.ps1 / .cmd             安装入口：拷贝 _shellmods + 维护 override.cfg 一行
-├─ uninstall.ps1 / .cmd           卸载入口
-├─ _shellmods/                    ← 整个会被拷进游戏目录
-│  ├─ core.gd                     ModCore 1.1.0，唯一 autoload
-│  ├─ api.gd                      BuckshotAPI v1，所有游戏内部名只在这里
-│  ├─ mods.json                   各 mod 的启用开关
-│  ├─ modcore.log                 统一日志
-│  ├─ last_session.json           上次运行快照（版本、能力、加载结果、热键冲突）
-│  ├─ manager/                    本地网页管理器（manager.cmd）
-│  └─ mods/
-│     ├─ shellhud/  hud.gd  + mod.json + mod.api.json    1.1.0  弹仓 HUD
-│     └─ trainer/   trainer.gd + mod.json + mod.api.json 0.2.0  修改器
-├─ manager-ui/                    管理器前端源码（React + Glisse），打包产物在 _shellmods/manager
-└─ docs/
+ShellMods/
+├─ install.ps1 / install.cmd        安装
+├─ uninstall.ps1 / uninstall.cmd    卸载
+├─ _shellmods/                      整个目录会被拷进游戏目录
+│  ├─ core.gd                       ModCore 1.1.0，唯一的 autoload
+│  ├─ api.gd                        ShellMods API v1
+│  ├─ mods.json                     各 mod 的启用开关
+│  ├─ modcore.log                   统一日志（运行期生成）
+│  ├─ last_session.json             上次运行快照（运行期生成）
+│  ├─ manager/                      本地网页管理器
+│  │  ├─ manager.cmd                启动入口
+│  │  ├─ server.ps1                 本地服务
+│  │  ├─ index.html / style.css / app.js   已打包的前端
+│  │  └─ manager-legacy.cmd         旧的 WinForms 界面（备用）
+│  └─ mods/                         放 mod 的目录，本仓库内为空
+├─ manager-ui/                      管理器前端源码（React + Glisse）
+└─ docs/                            截图
 ```
 
-## 安装
+## 管理器
 
-1. 关掉游戏。
-2. 双击 `install.cmd`（或 `powershell -ExecutionPolicy Bypass -File install.ps1 -GameDir "D:\...\Buckshot Roulette_windows"`）。
-3. 脚本会：备份 `override.cfg` → 拷贝 `_shellmods` → 写入唯一的 `ModCore=` 行 → 清掉旧的 `ShellHUD` / `ShellHUD_Trainer` 目录与它们的 autoload 行（`-KeepLegacy` 可保留）。
-4. 进游戏：HUD 直接出现在左下角，`F1` 开修改器。
+双击 `_shellmods\manager\manager.cmd`：启动一个只监听 `127.0.0.1` 的服务（默认端口 `8787`，被占用时顺延，最多到 `8800`），然后打开浏览器。再次双击只会新开一个浏览器页面，不会起第二个服务。
 
-首次安装会保留你原有的 `mods.json`（启用开关不重置）。
+可以做的事：
 
-## 卸载
+- 列出 `mods/` 下的 mod，开关即写 `mods.json`，**下次启动游戏生效**。
+- 导入 `.zip`：包内必须有 `mod.json` 与 `mod.api.json`，且 `mod.api.json` 的 `api` 为 `shellmods`、`api_version` 为 `1`；不合规的包拒绝导入，但该 mod 仍会列出并标注原因。
+- 删除 mod、安装 / 修复 / 卸载框架（只改动 `override.cfg` 里的 `ModCore=` 行）。
+- 查看 `last_session.json`：上次的能力快照、各 mod 加载结果与原因、热键冲突。
+- 查看 `modcore.log` 尾部并按关键词过滤、启动游戏、打开游戏目录或 `mods/` 目录。
 
-`uninstall.cmd`：删掉 `ModCore=` 那一行（`[autoload]` 空了就整段删掉），再删 `_shellmods`。`-KeepMods` 只删核心文件、保留 `mods/`。
+安全模型：只绑回环地址；每次启动生成一次性 token，写操作必须携带 `X-ModCore-Token` 请求头；服务常驻托盘，右键托盘图标退出。
 
----
+改界面时才需要 Node：
+
+```
+cd manager-ui
+npm install
+npm run build
+```
+
+打包产物已提交在 `_shellmods/manager/` 下，使用管理器本身不需要安装 Node。
 
 ## 写一个 mod
 
@@ -68,7 +91,7 @@ _shellmods/mods/mymod/
 └─ mymod.gd
 ```
 
-`mod.json`：
+### mod.json
 
 ```json
 {
@@ -82,7 +105,19 @@ _shellmods/mods/mymod/
 }
 ```
 
-`mod.api.json`（声明文件，管理器只认这个）：
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 唯一标识，只能用字母、数字、下划线、点、短横线，1–64 字符 |
+| `name` | 显示名 |
+| `version` | 你的版本号，只用于显示与日志 |
+| `entry` | 入口脚本，相对 mod 目录 |
+| `api_version` | 必须为 `1`，与框架的 `API_VERSION` 不一致时该 mod 不加载 |
+| `requires` | 需要的 API 能力名，见下文「API v1」 |
+| `default_enabled` | `mods.json` 里没有记录时默认是否启用 |
+
+`requires` 的语义：这些能力**没就绪时 mod 不加载，但会被记为待加载**。ModCore 在启动时 API 通常还未就绪（要进入对局才能读到游戏数据），等 `features()` 里出现所需能力后会自动重试加载；能力始终不出现，则在 `last_session.json` 里留下 `missing features: ...`。
+
+### mod.api.json
 
 ```json
 {
@@ -91,20 +126,26 @@ _shellmods/mods/mymod/
 }
 ```
 
-声明只是"我按 ShellMods API 写的"这句承诺，不做哈希、不做签名；能不能跑由游戏内日志和 `last_session.json` 判断。
+这是**兼容性声明**，用途只有一个：告诉管理器「这个 mod 是按 ShellMods API v1 写的」，管理器据此决定是否允许导入、是否把版本不符的包拒掉。
 
-入口脚本就是一个 `Node`（`extends Node`）。ModCore 会 `load(entry).new()` 后挂到场景树，脚本里这样拿 API：
+它**不是**签名、也不是完整性校验，不包含哈希，不证明 mod 的来源或安全性。安装第三方 mod 前请自行确认来源。
+
+### 入口脚本
+
+入口是一个 `Node`，由 ModCore `load(entry).new()` 后挂到场景树，因此 `get_parent()` 就是 ModCore：
 
 ```gdscript
 extends Node
 
+var core
+var api
+
 func _ready() -> void:
-    var core = get_parent()
-    var api = core.api
-    if not api.feature("item"):
-        core.mod_log("mymod", "this build lacks item access")
+    core = get_parent()
+    api = core.api
+    if not api.feature("shell"):
+        core.mod_log("mymod", "shell capability missing, stop")
         return
-    api.set_hp(api.SIDE_DEALER, 1)
 
 func _process(delta: float) -> void:
     pass
@@ -113,14 +154,14 @@ func _input(event: InputEvent) -> void:
     pass
 ```
 
-规则：
+### 规则
 
-- **只能通过 `api` 访问游戏**，不要在 mod 里写死游戏节点路径或字段名。这条一破，框架"游戏改了只更新 API"的承诺就失效。
-- 用 `api.feature("...")` 判断能力，探测失败要显式退出并记日志，不要静默降级（GDScript 没有 try/catch，全靠 `has()` / `has_method()` / `is_instance_valid()` 前置检查）。
-- 热键写在 `HOTKEYS` 常量里（`const HOTKEYS := [KEY_F1]`），ModCore 会检查 mod 之间以及和游戏 `InputMap` 的冲突，结果写进 `last_session.json`。
-- 日志统一走 `core.mod_log(id, msg)`，不要自己开文件。
+- **只通过 `api` 访问游戏**。在 mod 里写死游戏节点路径或字段名，等于把这个 mod 和具体游戏版本绑死：游戏更新后框架无法代为修复，需要你自行修改。
+- 用 `api.feature("<name>")` 判断能力，缺能力时显式退出并写日志。GDScript 没有 `try/catch`，做前置检查用 `has()`、`has_method()`、`is_instance_valid()`。
+- 热键声明在 `const HOTKEYS := [KEY_F1]`，ModCore 会检查 mod 之间以及与游戏 `InputMap` 的冲突，结果写入 `last_session.json` 的 `hotkey_conflicts`。
+- 日志用 `core.mod_log(id, msg)`，会带上 mod id 写入 `modcore.log`；不要自己在 mod 目录里另开日志文件。
 
-## API v1 能力
+## API v1
 
 | 分组 | 方法 |
 | --- | --- |
@@ -132,55 +173,32 @@ func _input(event: InputEvent) -> void:
 | 交互 | `freeze_interaction(on)` `set_mouse_visible(on)` `rescue_cursor()` |
 | 联机只读 | `mp_active()` `mp_sequence_visible()` `mp_sequence_in_shotgun()` `mp_length_on_outcome()` `mp_shooter_shell()` `mp_shell_to_eject()` `mp_round_index()` `mp_phone()` `mp_props()` `mp_prop_state(p)` `mp_item_active_id()` `mp_item_kind(p)` |
 
-`side` 用 `api.SIDE_PLAYER` / `api.SIDE_DEALER`。`grant_item` 失败码：`-1` 通用失败、`-2` 格子满、`-3` 缺资源。
+- `side` 取 `api.SIDE_PLAYER` 或 `api.SIDE_DEALER`。
+- `grant_item(id)` 失败码：`-1` 通用失败、`-2` 格子已满、`-3` 资源不足。
+- `features()` 的键：`health`、`shell`、`item`、`stats`、`mp_read`、`turn`、`camera`。`camera` 在当前版本恒为 `false`（未实现自由视角）。
+- 联机对局中所有写入类方法返回 `false`；只有 `mp_*` 只读方法可用。
 
-`features()` 返回的键：`health` `shell` `item` `stats` `mp_read` `turn` `camera`（`camera` 目前恒为 `false`，自由视角待办中）。
+## 版本与适配
 
-## 管理器（游戏外，本地网页）
+| 组件 | 版本 |
+| --- | --- |
+| ModCore | 1.1.0 |
+| ShellMods API | v1（`mod.json` 的 `api_version` 对齐此值） |
 
-双击 `_shellmods\manager\manager.cmd`，会起一个**只监听 127.0.0.1** 的小服务（默认 `8787`，被占用就顺延到 `8800`），并打开浏览器：
+游戏版本变化后：先看 `last_session.json` 的 `features` 与 `modcore.log`，字段缺失一般在 `api.gd` 内修复，只调用 API 的 mod 不需要改动。
 
-- 列出所有 mod，开关即写 `mods.json`（下次启动游戏生效）
-- 拖入 zip 一键导入；只接受带 `mod.api.json` 声明的 mod（缺声明 → 未声明，`mod.json` 不全 → 损坏，没有 `mod.json` → 未知 mod，都不给导入，但仍在列表里标出来）
-- 删除 mod、安装 / 修复 / 卸载框架（只动 `override.cfg` 的 `ModCore` 行）
-- 读 `last_session.json` 显示上次能力、加载失败原因、热键冲突
-- 日志尾部 + 关键词过滤、启动游戏、打开目录
+## 已知限制
 
-安全：只绑回环；每次启动生成一次性 token，写操作必须带 `X-ModCore-Token`；服务常驻托盘，右键「退出」。重复双击 `manager.cmd` 只会再开一个浏览器页面。
+- 只适配 2.2.0.6 + Godot 4.1.1，其它游戏版本未验证；游戏更新后需先更新 `api.gd`，在此之前相关 mod 会被标记为缺能力而不加载。
+- 只支持 Windows。
+- 联机对局只提供本机已有的只读数据，不改变、也不校验联机状态。
+- 不校验 mod 内容与来源；`mod.api.json` 仅表示 API 版本兼容。
+- 安装脚本只替换 `[autoload]` 段里 `ModCore`、`ShellHUD`、`Trainer` 三行，其它行原样保留；但两个工具先后改写同一个 `override.cfg` 时彼此感知不到，可能互相覆盖，安装完请确认游戏目录里的 `override.cfg` 内容。
 
-删除 mod 用 Glisse 的确认弹窗，不调用浏览器自带的确认框；删除 mod、卸载框架、覆盖导入都用同一个弹窗，弹窗打开时页面不会横向跳动。
+## 相关项目
 
-操作结果（导入成功 / 失败、装完框架之类）以提示条显示：出现在吸顶顶栏正下方，2 秒后自动收起，红字表示失败。
-
-右键菜单：页面上的右键换成 Glisse 的玻璃菜单（空白处是页面操作，mod 行上是启停 / 删除），不再弹浏览器自带的菜单；输入框和日志区仍保留浏览器菜单，方便复制粘贴。代价是这个页面上的浏览器扩展（翻译、广告拦截之类）的右键项也用不了了。
-
-外观：界面用 React + [Glisse](https://github.com/0kzh/glisse)（Apple 风格的 Liquid Glass 组件库）写成，玻璃材质的按钮、开关、输入框、下拉、卡片和弹窗都由它绘制。默认深色，右上角按钮可切浅色（选择记在浏览器本地）；顶栏在页面滚动时停在顶部；背景是静止的淡彩渐变。
-
-源码在仓库根目录的 `manager-ui/`，打包后生成 `_shellmods/manager/` 下的 `index.html`、`style.css`、`app.js`，这三个文件已经提交，**使用管理器不需要 Node**。只有改界面时才需要重新打包：
-
-```
-cd manager-ui
-npm install
-npm run build
-```
-
-稳定性：监听器被瞬断（连接被重置、系统休眠后旧连接失效）会自己重建并继续服务，重建时间记在 `/api/health` 的 `recovered_at`；托盘退出立即结束进程，不再等后台线程。`manager.cmd` 若发现旧实例进程还在但端口无响应，会强杀旧进程后重新起一个。
-
-旧的 WinForms 窗口保留在 `manager-legacy.cmd`，作为备用。
-
-不做运行中实时联动（那需要进程间通信），也不做在线下载。
-
-## 版本
-
-| 组件 | 版本 | 说明 |
-| --- | --- | --- |
-| ModCore | 1.1.0 | 框架本体 |
-| API | 1 | `mod.json` 的 `api_version` 对齐这里 |
-| ShellHUD | 1.1.1 | 框架内置示例 mod，声明依赖 `health` / `shell` / `item` 三项能力 |
-| ShellHUD Trainer | 0.2.0 | 九项功能不变，全面走 API |
-
-适配游戏 2.2.0.6 / Godot 4.1.1。游戏更新后先看 `last_session.json` 的 `features` 与 `modcore.log`，能修的在 `api.gd` 里修。
+- [ShellHUD](https://github.com/shiyidzyk/ShellHUD) — 基于本框架的 HUD，显示血量、弹仓序列与道具事件。
 
 ## 许可
 
-GPL-3.0-only，见 `LICENSE`。
+GPL-3.0-only，全文见 `LICENSE`。
