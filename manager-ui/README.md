@@ -31,6 +31,8 @@ npm run build
 - `node_modules/` 不提交，也不随 `_shellmods` 拷进游戏目录，所以本文件夹放在仓库根目录。
 - 整页右键菜单用 Glisse 的 `ContextMenu`：页面一份（`pageMenuItems`），每个 mod 行再各一份（`modMenuItems`），内层先触发并 `preventDefault()`，外层看到 `defaultPrevented` 就不再开自己的菜单。`onContextMenu` 里给输入框、日志区 `preventDefault()` 是为了放行浏览器自带菜单（要复制粘贴）。
 - 行数这种「几个里选一个」用 `SegmentedControl`，别用 `Select`：`Select` 弹的是浏览器自己的列表，方角白边、深色下还会白底白字，跟玻璃风格接不上。
+- 所有二次确认都走同一个 `askConfirm()` → `Dialog`（删除 mod、卸载框架、覆盖导入），不要用 `window.confirm`：浏览器自带的确认框样式跟界面完全不搭，而且会拦住整个页面。
+- Glisse 1.0.2 **没有 toast / 通知组件**，顶部提示条是用 `Glass` 自己搭的（`.toast-wrap` 挂在吸顶顶栏下面，跟着顶栏一起停在顶部），显示 2 秒后自动收起。
 
 ## 第三方组件
 

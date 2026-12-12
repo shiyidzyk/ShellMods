@@ -104,7 +104,7 @@ function App() {
   const [busy, setBusy] = useState({});
   const [pending, setPending] = useState({});
   const [toastMsg, setToastMsg] = useState(null);
-  const [dialog, setDialog] = useState(null);
+  const [ask, setAsk] = useState(null);
   const [logFilter, setLogFilter] = useState('');
   const [logLines, setLogLines] = useState('200');
   const [logText, setLogText] = useState('点「读取」查看日志尾部。');
@@ -115,11 +115,26 @@ function App() {
   const fileInput = useRef(null);
   const toastTimer = useRef(0);
   const retryTimer = useRef(0);
+  const askResolve = useRef(null);
 
   const toast = useCallback((message, bad) => {
     setToastMsg({ message, bad: !!bad });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMsg(null), 3200);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 2000);
+  }, []);
+
+  // 要用同一个 Dialog 做二次确认，就得能 await 到用户的选择
+  const askConfirm = useCallback((opts) => new Promise((resolve) => {
+    if (askResolve.current) askResolve.current(false);
+    askResolve.current = resolve;
+    setAsk(opts);
+  }), []);
+
+  const settleAsk = useCallback((value) => {
+    const resolve = askResolve.current;
+    askResolve.current = null;
+    setAsk(null);
+    if (resolve) resolve(value);
   }, []);
 
   const setKey = useCallback((map, key, value) => {
@@ -190,21 +205,37 @@ function App() {
     }
   }
 
-  async function removeMod() {
-    const target = dialog;
-    if (!target) return;
-    setDialog(null);
-    setKey('busy', 'delete:' + target.id, true);
+  async function deleteMod(m) {
+    const ok = await askConfirm({
+      title: '删除 mod「' + m.name + '」？',
+      description: '整个 mod 文件夹会被删掉，删掉后找不回来。'
+        + (m.enabled ? '它现在是启用状态，删掉后下次启动游戏就不会再加载。' : ''),
+      confirmLabel: '删除',
+      destructive: true,
+    });
+    if (!ok) return;
+    setKey('busy', 'delete:' + m.id, true);
     try {
-      const r = await api('/delete', { method: 'POST', body: { id: target.id, confirm: true } });
+      const r = await api('/delete', { method: 'POST', body: { id: m.id, confirm: true } });
       if (!r.ok) throw new Error(r.error || '删除失败');
-      toast('已删除 ' + target.id);
+      toast('已删除 ' + m.id);
       await loadState();
     } catch (err) {
       toast(err.message, true);
     } finally {
-      setKey('busy', 'delete:' + target.id, false);
+      setKey('busy', 'delete:' + m.id, false);
     }
+  }
+
+  async function uninstallFramework() {
+    const ok = await askConfirm({
+      title: '卸载框架？',
+      description: '把 ModCore 从 override.cfg 移除。mods 文件夹会保留，重新「安装 / 修复」可以装回来。',
+      confirmLabel: '卸载',
+      destructive: true,
+    });
+    if (!ok) return;
+    action('uninstall', '/framework/uninstall', {}, '已卸载框架');
   }
 
   async function importFile(file) {
@@ -225,12 +256,15 @@ function App() {
     try {
       let r = await api('/import', { method: 'POST', body: payload });
       if (!r.ok && r.code === 'exists') {
-        if (confirm(r.error)) {
-          payload.overwrite = true;
-          r = await api('/import', { method: 'POST', body: payload });
-        } else {
-          return;
-        }
+        const ok = await askConfirm({
+          title: '覆盖已存在的同名 mod？',
+          description: r.error || 'mods 目录里已经有同 id 的 mod。',
+          confirmLabel: '覆盖',
+          destructive: true,
+        });
+        if (!ok) return;
+        payload.overwrite = true;
+        r = await api('/import', { method: 'POST', body: payload });
       }
       if (!r.ok) {
         toast(r.error || '导入失败', true);
@@ -309,10 +343,6 @@ function App() {
   const conflictsKey = conflictsRaw.replace(/\s+/g, '');
   const showConflicts = conflictsKey !== '' && conflictsKey !== '{}' && conflictsKey !== '[]' && conflictsKey !== '0';
 
-  const dialogBody = dialog
-    ? '整个 mod 文件夹会被删掉，删掉后找不回来。' + (dialog.enabled ? '它现在是启用状态，删掉后下次启动游戏就不会再加载。' : '')
-    : '';
-
   // 右键菜单
   const pageMenuItems = [
     { label: '刷新状态', onSelect: () => loadState() },
@@ -334,7 +364,7 @@ function App() {
         onSelect: () => toggleMod(m.id, !m.enabled),
       },
       'separator',
-      { label: '删除', destructive: true, disabled: !!busy['delete:' + m.id], onSelect: () => setDialog({ id: m.id, name: m.name, enabled: !!m.enabled }) },
+      { label: '删除', destructive: true, disabled: !!busy['delete:' + m.id], onSelect: () => deleteMod(m) },
     ];
   }
 
@@ -360,6 +390,16 @@ function App() {
               <Button icon={light ? <MoonIcon /> : <SunIcon />} aria-label={themeLabel} title={themeLabel} onClick={switchTheme} />
             </div>
           </Glass>
+          <div className={'toast-wrap' + (toastMsg ? ' show' : '')}>
+            <Glass
+              variant="regular"
+              className={'toast' + (toastMsg && toastMsg.bad ? ' bad' : '')}
+              role="status"
+              aria-live="polite"
+            >
+              {toastMsg ? toastMsg.message : ''}
+            </Glass>
+          </div>
         </div>
 
         <Glass variant="regular" className="card">
@@ -372,10 +412,7 @@ function App() {
               <Button variant="filled" loading={!!busy.install} onClick={() => action('install', '/framework/install', {}, '框架已安装')}>安装 / 修复</Button>
               <Button
                 disabled={!!busy.uninstall}
-                onClick={() => {
-                  if (!confirm('把 ModCore 从 override.cfg 移除？（mods 文件夹会保留）')) return;
-                  action('uninstall', '/framework/uninstall', {}, '已卸载框架');
-                }}
+                onClick={uninstallFramework}
               >
                 卸载框架
               </Button>
@@ -419,7 +456,7 @@ function App() {
                         <Switch aria-label={'启用 ' + m.name} checked={!!m.enabled} disabled={!!pending[m.id]} onCheckedChange={(checked) => toggleMod(m.id, checked)} />
                         <span className="sw-label">{m.enabled ? '已启用' : '已停用'}</span>
                       </label>
-                      <Button size="sm" destructive disabled={!!busy['delete:' + m.id]} onClick={() => setDialog({ id: m.id, name: m.name, enabled: !!m.enabled })}>删除</Button>
+                      <Button size="sm" destructive disabled={!!busy['delete:' + m.id]} onClick={() => deleteMod(m)}>删除</Button>
                     </div>
                   </ContextMenu>
                 </li>
@@ -540,21 +577,19 @@ function App() {
       </ContextMenu>
 
       <Dialog
-        open={!!dialog}
-        onOpenChange={(open) => { if (!open) setDialog(null); }}
-        title={dialog ? '删除 mod「' + dialog.name + '」？' : ''}
-        description={dialogBody}
+        open={!!ask}
+        onOpenChange={(open) => { if (!open) settleAsk(false); }}
+        title={ask ? ask.title : ''}
+        description={ask ? ask.description : ''}
         actions={(
           <>
-            <Button onClick={() => setDialog(null)}>取消</Button>
-            <Button destructive onClick={removeMod}>删除</Button>
+            <Button onClick={() => settleAsk(false)}>取消</Button>
+            <Button destructive={!!(ask && ask.destructive)} onClick={() => settleAsk(true)}>
+              {ask ? (ask.confirmLabel || '确定') : '确定'}
+            </Button>
           </>
         )}
       />
-
-      <div className={'toast' + (toastMsg && toastMsg.bad ? ' bad' : '') + (toastMsg ? ' show' : '')} role="status" aria-live="polite">
-        {toastMsg ? toastMsg.message : ''}
-      </div>
     </>
   );
 }
