@@ -776,3 +776,144 @@ body.modal-open { overflow: hidden; }
   gap: 8px;
   margin-top: 18px;
 }
+
+/* ---------- 玻璃边缘随背景泛光 ---------- */
+
+/* 四个边的颜色由 app.js 写入；登记成可过渡的类型，颜色才能平滑渐变而不是跳变。不继承：变量只写在发光层自己身上，过渡时不用每帧重算整块玻璃里的文字 */
+@property --glow-t { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
+@property --glow-r { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
+@property --glow-b { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
+@property --glow-l { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
+@property --glow-c { syntax: "<color>"; inherits: false; initial-value: rgba(255, 255, 255, 0); }
+@property --glow-k { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+.log-wrap { position: relative; }
+
+.card, .btn, .theme-btn, .pill, .dropzone, .feat, .log-wrap {
+  position: relative;
+  --glow-s: 14px;
+  --glow-cr: 20px;
+  --glow-fade: 26px;
+}
+
+.btn, .theme-btn, .pill { --glow-s: 9px; --glow-cr: 8px; --glow-fade: 12px; }
+.feat { --glow-s: 10px; --glow-cr: 10px; --glow-fade: 14px; }
+.modal-box { --glow-s: 16px; --glow-cr: 20px; --glow-fade: 26px; }
+
+/* 1px 彩色边线，正好盖在原有边框上 */
+.glow-line {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, var(--glow-t), var(--glow-r), var(--glow-b), var(--glow-l), var(--glow-t));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition:
+    --glow-t 0.8s linear,
+    --glow-r 0.8s linear,
+    --glow-b 0.8s linear,
+    --glow-l 0.8s linear;
+}
+
+/* 外晕：每条边一条向外渐隐的色带（不用 filter: blur，省性能）。
+   这条边的光越亮，色带越厚；两端渐隐，圆角处不堆叠。 */
+.glow-halo {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
+  mask: linear-gradient(90deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
+  transition:
+    --glow-c 0.8s linear,
+    --glow-k 0.8s linear;
+}
+
+.glow-halo[data-side="t"],
+.glow-halo[data-side="b"] {
+  left: var(--glow-cr);
+  right: var(--glow-cr);
+}
+
+.glow-halo[data-side="l"],
+.glow-halo[data-side="r"] {
+  top: var(--glow-cr);
+  bottom: var(--glow-cr);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 var(--glow-fade), #000 calc(100% - var(--glow-fade)), transparent);
+}
+
+.glow-halo[data-side="t"] {
+  bottom: 100%;
+  height: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
+  background: linear-gradient(to bottom, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
+}
+
+.glow-halo[data-side="r"] {
+  left: 100%;
+  width: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
+  background: linear-gradient(to left, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
+}
+
+.glow-halo[data-side="b"] {
+  top: 100%;
+  height: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
+  background: linear-gradient(to top, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
+}
+
+.glow-halo[data-side="l"] {
+  right: 100%;
+  width: calc(var(--glow-s) * (0.55 + 0.45 * var(--glow-k)));
+  background: linear-gradient(to right, var(--glow-c), color-mix(in srgb, var(--glow-c) 55%, transparent) 35%, color-mix(in srgb, var(--glow-c) 15%, transparent) 70%, transparent);
+}
+
+/* 按钮、标签、读数块数量多：带遮罩的色带每一帧都要重绘，实测会掉帧。
+   这些小控件改用不带遮罩的径向渐变，中间亮、两端自然收掉。 */
+.btn > .glow-halo,
+.theme-btn > .glow-halo,
+.pill > .glow-halo,
+.feat > .glow-halo {
+  -webkit-mask: none;
+  mask: none;
+}
+
+.btn > .glow-halo[data-side="t"],
+.theme-btn > .glow-halo[data-side="t"],
+.pill > .glow-halo[data-side="t"],
+.feat > .glow-halo[data-side="t"] {
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
+}
+
+.btn > .glow-halo[data-side="r"],
+.theme-btn > .glow-halo[data-side="r"],
+.pill > .glow-halo[data-side="r"],
+.feat > .glow-halo[data-side="r"] {
+  background: radial-gradient(ellipse 100% 50% at 100% 50%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
+}
+
+.btn > .glow-halo[data-side="b"],
+.theme-btn > .glow-halo[data-side="b"],
+.pill > .glow-halo[data-side="b"],
+.feat > .glow-halo[data-side="b"] {
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
+}
+
+.btn > .glow-halo[data-side="l"],
+.theme-btn > .glow-halo[data-side="l"],
+.pill > .glow-halo[data-side="l"],
+.feat > .glow-halo[data-side="l"] {
+  background: radial-gradient(ellipse 100% 50% at 0% 50%, var(--glow-c), color-mix(in srgb, var(--glow-c) 45%, transparent) 42%, transparent);
+}
+
+/* 状态条自身会裁切溢出，里面的标签和主题按钮只留边线 */
+.status-rail .glow-halo { display: none; }
+
+@media (forced-colors: active) {
+  .glow-line, .glow-halo { display: none; }
+}

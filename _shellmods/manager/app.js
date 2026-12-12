@@ -107,7 +107,10 @@
       ambientBg._update = (now) => {
         baseUpdate(now);
         // 每 30 帧（约 0.5s）量一次背景亮度，跟着调裸背景上的文字
-        if (ambientBg.frame % 30 === 0) measureAndTone();
+        if (ambientBg.frame % 30 === 0) {
+          measureAndTone();
+          glowTick();
+        }
       };
     }
   }
@@ -203,6 +206,184 @@
       applyTextTone(theme);
     } catch (e) { }
   }
+
+  /* ---------------- 玻璃边缘随背景泛光 ---------------- */
+
+  // 做法：把动态背景缩成一张很小的图，每隔约 0.5s 读一次每块玻璃四条边外侧的颜色，
+  // 写进 4 个可过渡的颜色变量（--glow-t/r/b/l），由 CSS 画成 1px 彩色边线 + 模糊外晕。
+  const GLOW_SELECTOR = '.card, .modal-box, .dropzone, .log-wrap, .feat, .btn, .theme-btn, .pill';
+  const GLOW_SIDES = ['--glow-t', '--glow-r', '--glow-b', '--glow-l'];
+  const GLOW_W = 192;
+
+  let glowThumbCanvas = null;
+  let glowThumbCtx = null;
+  let glowThumbH = 0;
+  let glowThumb = null; // 最近一次的缩略图像素，列表重绘后可直接复用
+
+  function glowClamp(v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+
+  function glowCapture() {
+    if (!ambientBg || !ambientBg.gl) return false;
+    const src = ambientBg.gl.canvas;
+    if (!src || !src.width || !src.height) return false;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (!vw || !vh) return false;
+    const h = Math.max(8, Math.round(GLOW_W * vh / vw));
+    if (!glowThumbCanvas) {
+      glowThumbCanvas = document.createElement('canvas');
+      glowThumbCanvas.width = GLOW_W;
+      glowThumbCtx = glowThumbCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (glowThumbCanvas.height !== h) glowThumbCanvas.height = h;
+    if (!glowThumbCtx) return false;
+    glowThumbH = h;
+    try {
+      // 必须和渲染在同一帧里读，否则后备缓冲可能已被清空
+      glowThumbCtx.clearRect(0, 0, GLOW_W, h);
+      glowThumbCtx.drawImage(src, 0, 0, GLOW_W, h);
+      glowThumb = glowThumbCtx.getImageData(0, 0, GLOW_W, h).data;
+    } catch (e) {
+      glowThumb = null;
+      return false;
+    }
+    return true;
+  }
+
+  // 背景层外面还压着一层暗角（.ambient-vignette，边缘最多压暗 60%），
+  // 直接读画布会比肉眼看到的亮，这里按同样规律把取到的颜色压回去。
+  function glowPixel(x, y) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const px = glowClamp(x / vw) * vw;
+    const py = glowClamp(y / vh) * vh;
+    const tx = Math.round(glowClamp(x / vw) * (GLOW_W - 1));
+    const ty = Math.round(glowClamp(y / vh) * (glowThumbH - 1));
+    const i = (ty * GLOW_W + tx) * 4;
+    const cx = vw / 2;
+    const cy = vh * 0.42;
+    const rx = Math.SQRT2 * Math.max(cx, vw - cx);
+    const ry = Math.SQRT2 * Math.max(cy, vh - cy);
+    const d = Math.hypot((px - cx) / rx, (py - cy) / ry);
+    const dim = 1 - 0.6 * glowClamp((d - 0.38) / 0.62);
+    return [glowThumb[i] * dim, glowThumb[i + 1] * dim, glowThumb[i + 2] * dim];
+  }
+
+  // 由一个背景像素算出：泛光的色相（cR/cG/cB，0~1）和强度 k（0~1，越亮越接近 1）
+  function glowColor(px, light) {
+    const r = px[0] / 255;
+    const g = px[1] / 255;
+    const b = px[2] / 255;
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    const chroma = mx - mn;
+    let k;
+    let cr;
+    let cg;
+    let cb;
+    if (light) {
+      // 浅色背景本身很亮，用“有多彩”来衡量光带强弱
+      k = glowClamp((chroma - 0.015) / 0.09);
+      cr = chroma > 0.001 ? (r - mn) / chroma : 1;
+      cg = chroma > 0.001 ? (g - mn) / chroma : 1;
+      cb = chroma > 0.001 ? (b - mn) / chroma : 1;
+    } else {
+      // 深色背景接近纯黑，用“最亮的通道有多亮”来衡量
+      k = glowClamp((mx - 0.045) / 0.20);
+      cr = mx > 0.001 ? r / mx : 1;
+      cg = mx > 0.001 ? g / mx : 1;
+      cb = mx > 0.001 ? b / mx : 1;
+    }
+    // 接近灰白的地方不要带随机色相，往白色靠
+    const sat = mx > 0.001 ? chroma / mx : 0;
+    const neutral = (1 - glowClamp(sat / 0.25)) * 0.8;
+    return {
+      r: cr + (1 - cr) * neutral,
+      g: cg + (1 - cg) * neutral,
+      b: cb + (1 - cb) * neutral,
+      k,
+    };
+  }
+
+  function glowCss(c, alpha, lift) {
+    const to = (v) => Math.round(glowClamp(v + (1 - v) * lift) * 255);
+    return 'rgba(' + to(c.r) + ', ' + to(c.g) + ', ' + to(c.b) + ', ' + alpha.toFixed(3) + ')';
+  }
+
+  function glowAttach(host) {
+    if (host.querySelector(':scope > .glow-line')) return;
+    // 四条边各一条向外渐隐的色带；不用 filter: blur，实测 28 块玻璃同时模糊会明显掉帧
+    for (let s = 0; s < 4; s++) {
+      const halo = document.createElement('i');
+      halo.className = 'glow-halo';
+      halo.dataset.side = 'trbl'[s];
+      halo.setAttribute('aria-hidden', 'true');
+      host.appendChild(halo);
+    }
+    const line = document.createElement('i');
+    line.className = 'glow-line';
+    line.setAttribute('aria-hidden', 'true');
+    host.appendChild(line);
+  }
+
+  function glowScan() {
+    if (!glowThumb) return;
+    const light = currentTheme() === 'light';
+    const modalOpen = els.modal.classList.contains('is-open');
+    const list = document.querySelectorAll(GLOW_SELECTOR);
+    const vh = window.innerHeight;
+    const pad = 8; // 取色点在边线外侧多远
+    for (let n = 0; n < list.length; n++) {
+      const host = list[n];
+      glowAttach(host);
+      const rect = host.getBoundingClientRect();
+      // 整块在屏幕外的不取色，保留上一次的颜色
+      if (!rect.width || rect.bottom < 0 || rect.top > vh) continue;
+      if (host.classList.contains('modal-box') && !modalOpen) continue;
+      const line = host.querySelector(':scope > .glow-line');
+      if (!line) continue;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const colors = [
+        glowColor(glowPixel(cx, rect.top - pad), light),
+        glowColor(glowPixel(rect.right + pad, cy), light),
+        glowColor(glowPixel(cx, rect.bottom + pad), light),
+        glowColor(glowPixel(rect.left - pad, cy), light),
+      ];
+      // 变量直接写在发光层上（不继承），过渡期间每帧只重算这几层
+      const halos = host.querySelectorAll(':scope > .glow-halo');
+      for (let s = 0; s < 4; s++) {
+        const c = colors[s];
+        // 边线比外晕更实一些
+        const alpha = light ? 0.12 + 0.30 * c.k : 0.10 + 0.62 * c.k;
+        const haloAlpha = light ? 0.10 + 0.26 * c.k : 0.08 + 0.40 * c.k;
+        line.style.setProperty(GLOW_SIDES[s], glowCss(c, alpha, light ? 0 : 0.22));
+        // 这条边的光有多亮，同时决定外晕的透明度和色带厚薄
+        halos[s].style.setProperty('--glow-c', glowCss(c, haloAlpha, light ? 0 : 0.22));
+        halos[s].style.setProperty('--glow-k', c.k.toFixed(3));
+      }
+    }
+  }
+
+  function glowTick() {
+    if (!glowCapture()) return;
+    glowScan();
+  }
+
+  // 列表重绘、弹窗按钮换样式之后，新出现的玻璃要立刻补上发光层（颜色先用上一帧的）
+  let glowQueued = false;
+  try {
+    new MutationObserver(() => {
+      if (glowQueued) return;
+      glowQueued = true;
+      requestAnimationFrame(() => {
+        glowQueued = false;
+        glowScan();
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) { }
 
   /* ---------------- 模态确认框 ---------------- */
 
