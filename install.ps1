@@ -152,5 +152,5 @@ Write-Host '------------------------------------------'
 Get-Content -LiteralPath $cfgPath | ForEach-Object { Write-Host $_ }
 Write-Host '------------------------------------------'
 Write-Host ''
-Write-Host 'Installed. Launch the game: HUD is drawn by shellhud, F1 opens trainer.'
+Write-Host 'Installed. No mods are bundled: put mod folders into _shellmods\mods\ (or import a .zip in the manager).'
 Write-Host 'Mod manager (outside the game): _shellmods\manager\manager.cmd'
