@@ -20,7 +20,6 @@
     dropzone: el('dropzone'),
     fileInput: el('fileInput'),
     toast: el('toast'),
-    btnTheme: el('btnTheme'),
     modal: el('modal'),
     modalTitle: el('modalTitle'),
     modalBody: el('modalBody'),
@@ -82,26 +81,6 @@
     if (!btn) return;
     btn.disabled = !!busy;
   }
-
-  /* ---------------- 主题（默认深色，选择记在浏览器里） ---------------- */
-
-  const THEME_KEY = 'shellmods-theme';
-
-  function applyTheme(theme) {
-    const light = theme === 'light';
-    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
-    const label = light ? '切换到深色' : '切换到浅色';
-    els.btnTheme.setAttribute('aria-label', label);
-    els.btnTheme.title = label;
-  }
-
-  els.btnTheme.addEventListener('click', () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* 存不了就只在本次生效 */ }
-    applyTheme(next);
-  });
-
-  applyTheme(document.documentElement.getAttribute('data-theme'));
 
   /* ---------------- 模态确认框 ---------------- */
 
