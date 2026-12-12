@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Dialog, Glass, SearchField, Select, Switch } from 'glisse';
+import { Button, ContextMenu, Dialog, Glass, SearchField, Select, Switch } from 'glisse';
 
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const THEME_KEY = 'shellmods-theme';
@@ -313,9 +313,41 @@ function App() {
     ? '整个 mod 文件夹会被删掉，删掉后找不回来。' + (dialog.enabled ? '它现在是启用状态，删掉后下次启动游戏就不会再加载。' : '')
     : '';
 
+  // 右键菜单
+  const pageMenuItems = [
+    { label: '刷新状态', onSelect: () => loadState() },
+    { label: '读取日志', onSelect: () => loadLog() },
+    { label: light ? '切换到深色' : '切换到浅色', onSelect: switchTheme },
+    'separator',
+    { label: '启动游戏', onSelect: () => action('launch', '/game/launch', {}, '已启动游戏') },
+    { label: '打开游戏目录', onSelect: () => action('openGame', '/open', { target: 'game' }) },
+    { label: '打开 mods 目录', onSelect: () => action('openMods', '/open', { target: 'mods' }) },
+    'separator',
+    { label: '重新加载页面', onSelect: () => location.reload() },
+  ];
+
+  function modMenuItems(m) {
+    return [
+      {
+        label: (m.enabled ? '停用' : '启用') + '（下次启动游戏生效）',
+        disabled: !!pending[m.id],
+        onSelect: () => toggleMod(m.id, !m.enabled),
+      },
+      'separator',
+      { label: '删除', destructive: true, disabled: !!busy['delete:' + m.id], onSelect: () => setDialog({ id: m.id, name: m.name, enabled: !!m.enabled }) },
+    ];
+  }
+
+  // 输入框、日志区保留浏览器自带的右键菜单（要复制粘贴）
+  function allowNativeMenu(e) {
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, pre, [contenteditable="true"]')) e.preventDefault();
+  }
+
   return (
     <>
       <h1 className="sr-only">恶魔轮盘 Mod 管理器</h1>
+      <ContextMenu aria-label="页面操作" className="page-area" items={pageMenuItems} onContextMenu={allowNativeMenu}>
       <main className="shell">
         <div className="top-sticky">
           <Glass variant="regular" className="topbar">
@@ -372,22 +404,24 @@ function App() {
               const detailCls = m.decl_state === 'declared' ? '' : (m.decl_state === 'undeclared' ? ' is-warn' : ' is-bad');
               return (
                 <li className="mod" key={m.id}>
-                  <div className="mod-main">
-                    <div className="mod-title">
-                      <span className="mod-name">{m.name}</span>
-                      <DeclTag state={m.decl_state} />
-                      <RuntimeTag ok={m.runtime_ok} />
+                  <ContextMenu aria-label={'mod「' + m.name + '」'} className="mod-row" items={modMenuItems(m)}>
+                    <div className="mod-main">
+                      <div className="mod-title">
+                        <span className="mod-name">{m.name}</span>
+                        <DeclTag state={m.decl_state} />
+                        <RuntimeTag ok={m.runtime_ok} />
+                      </div>
+                      <div className="mod-meta">{m.id} · v{m.version} · API v{m.api_version} · 依赖：{m.requires || '无'}</div>
+                      <div className={'mod-detail' + detailCls}>{m.decl_detail}</div>
                     </div>
-                    <div className="mod-meta">{m.id} · v{m.version} · API v{m.api_version} · 依赖：{m.requires || '无'}</div>
-                    <div className={'mod-detail' + detailCls}>{m.decl_detail}</div>
-                  </div>
-                  <div className="mod-actions">
-                    <label className="switch-row">
-                      <Switch aria-label={'启用 ' + m.name} checked={!!m.enabled} disabled={!!pending[m.id]} onCheckedChange={(checked) => toggleMod(m.id, checked)} />
-                      <span className="sw-label">{m.enabled ? '已启用' : '已停用'}</span>
-                    </label>
-                    <Button size="sm" destructive disabled={!!busy['delete:' + m.id]} onClick={() => setDialog({ id: m.id, name: m.name, enabled: !!m.enabled })}>删除</Button>
-                  </div>
+                    <div className="mod-actions">
+                      <label className="switch-row">
+                        <Switch aria-label={'启用 ' + m.name} checked={!!m.enabled} disabled={!!pending[m.id]} onCheckedChange={(checked) => toggleMod(m.id, checked)} />
+                        <span className="sw-label">{m.enabled ? '已启用' : '已停用'}</span>
+                      </label>
+                      <Button size="sm" destructive disabled={!!busy['delete:' + m.id]} onClick={() => setDialog({ id: m.id, name: m.name, enabled: !!m.enabled })}>删除</Button>
+                    </div>
+                  </ContextMenu>
                 </li>
               );
             })}
@@ -503,6 +537,7 @@ function App() {
           <p>非官方作品 · 仅单机使用 · 可能影响存档与成就，请先备份。</p>
         </footer>
       </main>
+      </ContextMenu>
 
       <Dialog
         open={!!dialog}
