@@ -357,8 +357,8 @@
       for (let s = 0; s < 4; s++) {
         const c = colors[s];
         // 边线比外晕更实一些
-        const alpha = light ? 0.12 + 0.30 * c.k : 0.10 + 0.62 * c.k;
-        const haloAlpha = light ? 0.10 + 0.26 * c.k : 0.08 + 0.40 * c.k;
+        const alpha = light ? 0.10 + 0.22 * c.k : 0.08 + 0.48 * c.k;
+        const haloAlpha = light ? 0.06 + 0.18 * c.k : 0.06 + 0.30 * c.k;
         line.style.setProperty(GLOW_SIDES[s], glowCss(c, alpha, light ? 0 : 0.22));
         // 这条边的光有多亮，同时决定外晕的透明度和色带厚薄
         halos[s].style.setProperty('--glow-c', glowCss(c, haloAlpha, light ? 0 : 0.22));

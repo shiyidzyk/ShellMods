@@ -791,14 +791,14 @@ body.modal-open { overflow: hidden; }
 
 .card, .btn, .theme-btn, .pill, .dropzone, .feat, .log-wrap {
   position: relative;
-  --glow-s: 14px;
-  --glow-cr: 20px;
-  --glow-fade: 26px;
+  --glow-s: 8px;
+  --glow-cr: 14px;
+  --glow-fade: 16px;
 }
 
-.btn, .theme-btn, .pill { --glow-s: 9px; --glow-cr: 8px; --glow-fade: 12px; }
-.feat { --glow-s: 10px; --glow-cr: 10px; --glow-fade: 14px; }
-.modal-box { --glow-s: 16px; --glow-cr: 20px; --glow-fade: 26px; }
+.btn, .theme-btn, .pill { --glow-s: 5px; --glow-cr: 6px; --glow-fade: 8px; }
+.feat { --glow-s: 6px; --glow-cr: 8px; --glow-fade: 10px; }
+.modal-box { --glow-s: 9px; --glow-cr: 14px; --glow-fade: 16px; }
 
 /* 1px 彩色边线，正好盖在原有边框上 */
 .glow-line {
