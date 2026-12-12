@@ -1,35 +1,21 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light dark">
 <title>恶魔轮盘 Mod 管理器</title>
-<script>
-  (function () {
-    var m = /[?&]theme=(dark|light)/.exec(location.search);
-    var t = m ? m[1] : null;
-    if (!t) { try { t = localStorage.getItem('shellmods.theme'); } catch (e) { } }
-    document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
-  })();
-</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true"></div>
-<main class="page">
+<main class="shell">
 
   <header class="top">
     <div class="top-text">
-      <p class="kicker">ShellMods // ModCore</p>
       <h1>恶魔轮盘 Mod 管理器</h1>
-      <p class="sub">MODCORE <span id="coreVer">--</span> · API v1 · PORT <span id="port">--</span></p>
+      <p class="sub">ShellMods · ModCore <span id="coreVer">--</span> · API v1 · 端口 <span id="port">--</span></p>
     </div>
-    <div class="status-rail">
-      <div class="shells" id="shells" aria-label="状态检查"></div>
-      <div id="framePill" class="pill pill-warn" role="status" tabindex="0">正在读取状态…</div>
-      <button type="button" class="theme-btn" id="themeBtn" aria-label="切换深浅色">深色</button>
-    </div>
+    <div id="framePill" class="pill pill-warn" role="status">正在读取状态…</div>
   </header>
 
   <section class="card" aria-labelledby="h-framework">
@@ -114,18 +100,6 @@
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="modal" id="modal" aria-hidden="true">
-  <div class="modal-scrim" data-act="cancel"></div>
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
-    <p class="modal-kicker">SHELLMODS // CONFIRM</p>
-    <div class="modal-title" id="modalTitle">确认操作</div>
-    <p class="modal-body" id="modalBody"></p>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-quiet" id="modalCancel">取消</button>
-      <button type="button" class="btn btn-danger" id="modalOk">删除</button>
-    </div>
-  </div>
-</div>
 <script src="/app.js"></script>
 </body>
 </html>

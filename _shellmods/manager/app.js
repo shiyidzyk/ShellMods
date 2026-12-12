@@ -9,8 +9,6 @@
     frameHint: el('frameHint'),
     coreVer: el('coreVer'),
     port: el('port'),
-    shells: el('shells'),
-    themeBtn: el('themeBtn'),
     modsHint: el('modsHint'),
     modList: el('modList'),
     sessionHint: el('sessionHint'),
@@ -22,30 +20,7 @@
     dropzone: el('dropzone'),
     fileInput: el('fileInput'),
     toast: el('toast'),
-    modal: el('modal'),
-    modalTitle: el('modalTitle'),
-    modalBody: el('modalBody'),
-    modalOk: el('modalOk'),
-    modalCancel: el('modalCancel'),
   };
-
-  /* ---------------- 主题 ---------------- */
-
-  const THEME_KEY = 'shellmods.theme';
-
-  function currentTheme() {
-    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-  }
-
-  function applyTheme(theme, persist) {
-    document.documentElement.dataset.theme = theme;
-    els.themeBtn.textContent = theme === 'light' ? '浅色' : '深色';
-    els.themeBtn.setAttribute('aria-label', theme === 'light' ? '当前浅色，点击切换为深色' : '当前深色，点击切换为浅色');
-    els.themeBtn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
-    if (persist) {
-      try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
-    }
-  }
 
   let toastTimer = 0;
 
@@ -101,90 +76,6 @@
     if (!btn) return;
     btn.disabled = !!busy;
   }
-
-  /* ---------------- 模态确认框 ---------------- */
-
-  let modalResolve = null;
-  let modalTrigger = null;
-
-  function confirmDialog(opts) {
-    return new Promise((resolve) => {
-      if (modalResolve) {
-        const prev = modalResolve;
-        modalResolve = null;
-        prev(false);
-      }
-      modalResolve = resolve;
-      modalTrigger = document.activeElement;
-      els.modalTitle.textContent = opts.title || '确认操作';
-      els.modalBody.textContent = opts.body || '';
-      els.modalOk.textContent = opts.okText || '确定';
-      els.modalOk.classList.toggle('btn-danger', !!opts.danger);
-      els.modalOk.classList.toggle('btn-primary', !opts.danger);
-      els.modal.classList.remove('is-closing');
-      els.modal.classList.add('is-open');
-      els.modal.setAttribute('aria-hidden', 'false');
-      document.body.classList.add('modal-open');
-      setTimeout(() => {
-        if (modalResolve) els.modalCancel.focus();
-      }, 80);
-    });
-  }
-
-  function closeDialog(result) {
-    if (!modalResolve) return;
-    const resolve = modalResolve;
-    modalResolve = null;
-
-    els.modal.classList.remove('is-open');
-    els.modal.classList.add('is-closing');
-
-    let finished = false;
-    let timer = 0;
-    const box = els.modal.querySelector('.modal-box');
-
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (box) box.removeEventListener('transitionend', onEnd);
-      els.modal.classList.remove('is-closing');
-      els.modal.setAttribute('aria-hidden', 'true');
-      document.body.classList.remove('modal-open');
-      if (modalTrigger && modalTrigger.focus) modalTrigger.focus();
-      resolve(!!result);
-    };
-    const onEnd = (e) => {
-      if (e.target === box && e.propertyName === 'opacity') finish();
-    };
-
-    if (box) box.addEventListener('transitionend', onEnd);
-    // 减少动态效果时没有过渡，靠定时器兜底
-    timer = setTimeout(finish, 300);
-  }
-
-  els.modalOk.addEventListener('click', () => closeDialog(true));
-  els.modalCancel.addEventListener('click', () => closeDialog(false));
-  els.modal.addEventListener('click', (e) => {
-    if (e.target.closest && e.target.closest('[data-act="cancel"]')) closeDialog(false);
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (!modalResolve) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeDialog(false);
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const focusables = [els.modalCancel, els.modalOk];
-    const i = focusables.indexOf(document.activeElement);
-    const next = e.shiftKey
-      ? (i <= 0 ? focusables.length - 1 : i - 1)
-      : (i === -1 || i === focusables.length - 1 ? 0 : i + 1);
-    e.preventDefault();
-    focusables[next].focus();
-  });
 
   /* ---------------- 渲染 ---------------- */
 
@@ -253,21 +144,6 @@
     }).join('');
   }
 
-  function renderShells(d) {
-    const mods = d.mods || [];
-    const checks = [
-      { ok: !!d.framework.installed, label: '框架启用' },
-      { ok: mods.length > 0 && mods.every((m) => m.decl_state === 'declared'), label: 'mod 已声明' },
-      { ok: mods.length > 0 && mods.every((m) => m.runtime_ok === true), label: '运行正常' },
-      { ok: !!(d.log && d.log.exists), label: '日志可读' },
-    ];
-    const passed = checks.filter((c) => c.ok).length;
-    els.shells.innerHTML = checks.map((c) =>
-      '<i class="shell' + (c.ok ? ' is-loaded' : '') + '" title="' + c.label + (c.ok ? '：通过' : '：未通过') + '"></i>'
-    ).join('');
-    els.shells.setAttribute('aria-label', '状态检查 ' + passed + ' / 4 通过');
-  }
-
   function renderFramework(fw) {
     const pill = els.framePill;
     els.coreVer.textContent = fw.core_version;
@@ -300,10 +176,7 @@
     const feats = session.features || {};
     const grid = Object.keys(FEATURE_TEXT).map((key) => {
       const on = !!feats[key];
-      return '<div class="feat ' + (on ? 'on' : 'off') + '">' +
-        '<span class="feat-k">' + FEATURE_TEXT[key] + '</span>' +
-        '<span class="feat-v"><i class="cap-dot"></i>' + (on ? '可用' : '不可用') + '</span>' +
-        '</div>';
+      return '<div class="feat ' + (on ? 'on' : 'off') + '"><span>' + FEATURE_TEXT[key] + '</span><b>' + (on ? '可用' : '不可用') + '</b></div>';
     }).join('');
 
     const mods = Array.isArray(session.mods) ? session.mods : [];
@@ -331,7 +204,6 @@
       const r = await api('/state');
       if (!r.ok) throw new Error(r.error || '读取失败');
       const d = r.data;
-      renderShells(d);
       renderFramework(d.framework);
       renderMods(d.mods || []);
       renderSession(d.session);
@@ -451,11 +323,6 @@
 
   /* ---------------- 事件绑定 ---------------- */
 
-  applyTheme(currentTheme(), false);
-  els.themeBtn.addEventListener('click', () => {
-    applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true);
-  });
-
   el('btnInstall').addEventListener('click', (e) => action(e.currentTarget, '/framework/install', {}, '框架已安装'));
   el('btnUninstall').addEventListener('click', (e) => {
     if (!confirm('把 ModCore 从 override.cfg 移除？（mods 文件夹会保留）')) return;
@@ -492,14 +359,7 @@
     const row = btn.closest('.mod');
     const id = row.dataset.id;
     const name = row.querySelector('.mod-name').textContent;
-    const enabled = row.querySelector('.sw-label').textContent === '已启用';
-    const ok = await confirmDialog({
-      title: '删除 mod「' + name + '」？',
-      body: '整个 mod 文件夹会被删掉，删掉后找不回来。' + (enabled ? '它现在是启用状态，删掉后下次启动游戏就不会再加载。' : ''),
-      okText: '删除',
-      danger: true,
-    });
-    if (!ok) return;
+    if (!confirm('删除 mod「' + name + '」？文件夹会被整个删掉。')) return;
     setBusy(btn, true);
     try {
       const r = await api('/delete', { method: 'POST', body: { id, confirm: true } });
