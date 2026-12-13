@@ -1,6 +1,6 @@
 extends Node
 # ============================================================
-# ModCore v1.0.0
+# ModCore v1.2.0
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # 唯一 autoload 入口：override.cfg 里只写这一行。
@@ -11,7 +11,7 @@ extends Node
 #   4. 统一日志（modcore.log）与本次会话快照（last_session.json）
 # ============================================================
 
-const CORE_VERSION := "1.1.0"
+const CORE_VERSION := "1.2.0"
 const API_VERSION := 1
 
 var base_dir := ""

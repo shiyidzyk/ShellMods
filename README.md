@@ -43,16 +43,17 @@ ShellMods/
 ├─ install.ps1 / install.cmd        安装
 ├─ uninstall.ps1 / uninstall.cmd    卸载
 ├─ _shellmods/                      整个目录会被拷进游戏目录
-│  ├─ core.gd                       ModCore 1.1.0，唯一的 autoload
+│  ├─ core.gd                       ModCore 1.2.0，唯一的 autoload
 │  ├─ api.gd                        ShellMods API v1
 │  ├─ mods.json                     各 mod 的启用开关
 │  ├─ modcore.log                   统一日志（运行期生成）
-│  ├─ last_session.json             上次运行快照（运行期生成）
+│  ├─ last_session.json             上次运行快照，能力状态变化时写入（运行期生成）
 │  ├─ manager/                      本地网页管理器
-│  │  ├─ manager.cmd                启动入口
+│  │  ├─ manager.cmd                启动入口，打开常驻控制台窗口
 │  │  ├─ server.ps1                 本地服务
 │  │  ├─ manager.ps1                旧 WinForms 界面的实现
 │  │  ├─ index.html / style.css / app.js   已打包的前端
+│  │  ├─ game.txt                   可选：从仓库副本启动时指定游戏目录
 │  │  └─ manager-legacy.cmd         旧的 WinForms 界面（备用）
 │  └─ mods/                         放 mod 的目录，本仓库内为空
 ├─ manager-ui/                      管理器前端源码（React + Glisse）
@@ -61,17 +62,50 @@ ShellMods/
 
 ## 管理器
 
-双击 `_shellmods\manager\manager.cmd`：启动一个只监听 `127.0.0.1` 的服务（默认端口 `8787`，被占用时顺延，最多到 `8800`），然后打开浏览器。再次双击只会新开一个浏览器页面，不会起第二个服务。
+双击 `_shellmods\manager\manager.cmd`：打开一个常驻的控制台窗口，同时启动只监听 `127.0.0.1` 的服务（默认端口 `8787`，被占用时顺延，最多到 `8800`），并打开浏览器。
+
+窗口里先打印说明：这个窗口由谁拉起、服务用来做什么、关掉它会怎样；随后是数字菜单：
+
+| 选项 | 作用 |
+| --- | --- |
+| `1` | 打开管理页面 |
+| `2` | 进入控制台 |
+| `3` | 重启服务 |
+| `4` | 启动游戏 |
+| `5` | 查看 `modcore.log` 末尾 30 行 |
+| `0` | 停止服务并退出 |
+| `h` | 重看说明 |
+
+控制台里的命令中英等价，英文不区分大小写：
+
+| 命令 | 作用 |
+| --- | --- |
+| `帮助` / `help` | 列出全部命令 |
+| `状态` / `status` | 端口、令牌、运行时长、请求数、mod 数量、游戏是否在运行 |
+| `端口` / `port`、`令牌` / `token` | 分别打印端口、带令牌的页面地址 |
+| `打开` / `open` | 用浏览器打开管理页面 |
+| `列表` / `mods` | 列出 `mods/` 下的 mod 与启停状态 |
+| `日志 [N]` / `log [N]` | 打印 `modcore.log` 末尾 N 行，默认 30 |
+| `持续输出 游戏 [关键词]` / `tail game [关键词]` | 实时滚动 `modcore.log`（游戏与 mod 日志） |
+| `持续输出 网页 [关键词]` / `tail web [关键词]` | 实时滚动 `server.log`（管理器服务日志） |
+| `游戏` / `game` | 启动游戏 |
+| `重启` / `restart` | 重启服务，会开一个新窗口 |
+| `菜单` / `menu` | 回到数字菜单 |
+| `退出` / `quit` | 停止服务并关闭窗口 |
+
+持续输出只由 `Ctrl+C` 停止，其它按键不会打断；停下后服务继续运行。关键词可选，只显示包含该词的行。非输出状态下按 `Ctrl+C` 会暂停输入并给出两个选项：`1` 返回菜单（服务继续）、`2` 终止服务并关闭窗口。
+
+关窗口等于停止服务：页面随之无法访问，`mods/` 与 `mods.json` 不受影响。需要常驻就最小化窗口，或右键任务栏托盘图标退出。检测到已有实例在运行时，新窗口只打开管理页面，提示后自动关闭，不会起第二个服务。
 
 可以做的事：
 
 - 列出 `mods/` 下的 mod，开关即写 `mods.json`，**下次启动游戏生效**。
 - 导入 `.zip`：包内必须有 `mod.json` 与 `mod.api.json`，且 `mod.api.json` 的 `api` 为 `shellmods`、`api_version` 为 `1`；不合规的包直接拒绝，不会写进 `mods/`。已经放进 `mods/` 但缺声明或声明不符的 mod 仍会列出，并标注原因。
 - 删除 mod、安装 / 修复 / 卸载框架（只改动 `override.cfg` 里的 `ModCore=` 行）。
-- 查看 `last_session.json`：上次的能力快照、各 mod 加载结果与原因、热键冲突。
+- 查看 `last_session.json`：上次的能力快照、各 mod 加载结果与原因、热键冲突。快照只在「至少一项能力可用、且状态相对上次发生变化」时写入，退出游戏不会把它刷成全部不可用。
 - 查看 `modcore.log` 尾部并按关键词过滤、启动游戏、打开游戏目录或 `mods/` 目录。
 
-安全模型：只绑回环地址；每次启动生成一次性 token，写操作必须携带 `X-ModCore-Token` 请求头；服务常驻托盘，右键托盘图标退出。
+安全模型：只绑回环地址；每次启动生成一次性 token，写操作必须携带 `X-ModCore-Token` 请求头。`server.log` 只记录写操作与非 200 响应（`/api/state` 这类轮询不记），超过 1 MB 转存为 `server.log.old`，只保留一份。退出时删除 `session.json`，不留失效会话。
 
 改界面时才需要 Node：
 
@@ -169,7 +203,7 @@ func _input(event: InputEvent) -> void:
 | 状态 | `ready()` `is_multiplayer()` `features()` `feature(name)` |
 | 血量 | `hp(side)` `set_hp(side, v)` `max_hp()` `lock_hp(side, v)` `unlock_hp(side)` `locked(side)` `is_final_round()` `kill_dealer()` |
 | 弹仓 | `shell_count()` `shell_types()` `shell_type(i)` `shell_set(i, kind)` `shell_flip(i)` `shell_set_all(kind)` `shell_set_range(kind, from, count)` `sync_dealer_known(i, known)` `sync_dealer_known_all(known)` `eject_shell()` |
-| 道具 | `item_ids()` `item_label(id)` `grant_item(id)` `trigger_item(id)` `use_medicine()` `saw_off(on)` `cuff_dealer(on)` |
+| 道具 | `item_ids()` `item_label(id)` `item_count(name)` `grant_item(id)` `trigger_item(id)` `use_medicine()` `saw_off(on)` `cuff_dealer(on)` |
 | 统计 | `beer_drank()` `ejects()` `is_beer_eject()` |
 | 交互 | `freeze_interaction(on)` `set_mouse_visible(on)` `rescue_cursor()` |
 | 联机只读 | `mp_active()` `mp_sequence_visible()` `mp_sequence_in_shotgun()` `mp_length_on_outcome()` `mp_shooter_shell()` `mp_shell_to_eject()` `mp_round_index()` `mp_phone()` `mp_props()` `mp_prop_state(p)` `mp_item_active_id()` `mp_item_kind(p)` |
@@ -177,6 +211,7 @@ func _input(event: InputEvent) -> void:
 - `side` 取 `api.SIDE_PLAYER` 或 `api.SIDE_DEALER`；`kind` 取 `"live"` 或 `"blank"`。
 - `shell_set_range(kind, from, count)` 的 `count` 取负值表示一直改到末尾；`shell_set_all(kind)` 等同于改整条弹仓。
 - `grant_item(id)` 成功时返回落到的格子序号，失败返回负值：`-1` 通用失败、`-2` 格子已满、`-3` 缺少资源。
+- `item_count(name)` 返回玩家侧该类道具的数量，联机恒为 0。
 - `features()` 的键：`health`、`shell`、`item`、`stats`、`mp_read`、`turn`、`camera`。`camera` 在当前版本恒为 `false`（未实现自由视角）。
 - 联机对局中写操作一律被拒绝：布尔返回的方法返回 `false`，`shell_set_all`、`shell_set_range`、`grant_item` 返回 `-1`，`shell_flip` 返回未改动的值；只有 `mp_*` 只读方法可用。
 
@@ -184,7 +219,7 @@ func _input(event: InputEvent) -> void:
 
 | 组件 | 版本 |
 | --- | --- |
-| ModCore | 1.1.0 |
+| ModCore | 1.2.0 |
 | ShellMods API | v1（`mod.json` 的 `api_version` 对齐此值） |
 
 游戏版本变化后：先看 `last_session.json` 的 `features` 与 `modcore.log`，字段缺失一般在 `api.gd` 内修复，只调用 API 的 mod 不需要改动。
