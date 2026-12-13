@@ -34,6 +34,12 @@ $appContext  = $null
 
 function Write-ErrLog($msg) {
     try {
+        $fi = Get-Item -LiteralPath $errLog -ErrorAction SilentlyContinue
+        if ($fi -and $fi.Length -gt 1MB) {
+            Move-Item -LiteralPath $errLog -Destination ($errLog + '.old') -Force
+        }
+    } catch { }
+    try {
         $line = '[' + (Get-Date).ToString('s') + '] ' + $msg
         Add-Content -LiteralPath $errLog -Value $line -Encoding UTF8
     } catch { }
@@ -55,7 +61,11 @@ if (Test-Path -LiteralPath $sessionFile) {
                     if ($probe.StatusCode -eq 200) { $alive = $true }
                 } catch { }
                 if ($alive) {
+                    Write-Host ''
+                    Write-Host (" 管理器已经在运行（端口 {0}），已为你打开管理页面。" -f [int]$old.port) -ForegroundColor Yellow
+                    Write-Host ' 这个新窗口没有用，2 秒后自动关闭。'
                     Start-Process ("http://127.0.0.1:{0}/?t={1}" -f [int]$old.port, [string]$old.token)
+                    Start-Sleep -Seconds 2
                     exit 0
                 }
                 # 监听器已经死了但托盘还挂着：强杀旧进程，重新起一个
@@ -208,6 +218,21 @@ $cfgPath     = Join-Path $Ctx.GameDir 'override.cfg'
 $logPath     = Join-Path $Ctx.ModRoot 'modcore.log'
 $corePath    = Join-Path $Ctx.ModRoot 'core.gd'
 $exePath     = Join-Path $Ctx.GameDir 'Buckshot Roulette.exe'
+
+# 请求日志：只记写操作与非 200 响应，/api/state 轮询不落盘
+$srvLogPath  = Join-Path $Ctx.ManagerDir 'server.log'
+function Write-SrvLog($msg) {
+    try {
+        $fi = Get-Item -LiteralPath $srvLogPath -ErrorAction SilentlyContinue
+        if ($fi -and $fi.Length -gt 1MB) {
+            Move-Item -LiteralPath $srvLogPath -Destination ($srvLogPath + '.old') -Force
+        }
+    } catch { }
+    try {
+        $line = '[' + (Get-Date).ToString('s') + '] ' + $msg
+        Add-Content -LiteralPath $srvLogPath -Value $line -Encoding UTF8
+    } catch { }
+}
 
 function Read-ModsCfg {
     $cfg = [ordered]@{ api_version = 1; mods = [ordered]@{} }
@@ -712,6 +737,12 @@ while (-not $Ctx.Stop) {
             $res.Close()
         }
         $closed = $true
+        try {
+            $code = [int]$res.StatusCode
+            if ($req.HttpMethod -ne 'GET' -or $code -ge 400) {
+                Write-SrvLog ('{0} {1} -> {2}' -f $req.HttpMethod, $path, $code)
+            }
+        } catch { }
     } catch {
         try { $res.Abort() } catch { }
         $closed = $true
@@ -785,4 +816,321 @@ $notify.ShowBalloonTip(3000, 'Mod 管理器已启动', "端口 $port，浏览器
 Start-Sleep -Milliseconds 800
 Start-Process $url
 
-[System.Windows.Forms.Application]::Run($script:appContext)
+# ============================================================
+# 控制台：说明块 + 数字菜单 + 命令控制台 + 持续输出日志
+# ============================================================
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+
+$script:mode = 'menu'   # menu / console / ctrl
+$script:inBuf = ''
+$script:tail = $null    # @{ path; off; partial; filter }
+
+$interactive = $true
+try {
+    [void][Console]::KeyAvailable
+    [Console]::TreatControlCAsInput = $true
+} catch { $interactive = $false }
+
+$modcoreLog = Join-Path $modRoot 'modcore.log'
+$modsDirPath = Join-Path $modRoot 'mods'
+$gameExe = Join-Path $gameDir 'Buckshot Roulette.exe'
+
+function Show-Banner {
+    Write-Host ''
+    Write-Host '  ShellMods 管理器 — 本地网页服务' -ForegroundColor Cyan
+    Write-Host ('  ' + ('-' * 60)) -ForegroundColor DarkGray
+    Write-Host '  这个窗口由 _shellmods\manager\manager.cmd 拉起，背后跑的是 server.ps1。'
+    Write-Host '  用途：给「恶魔轮盘 Mod 管理器」网页提供数据与操作接口。'
+    Write-Host '        只监听 127.0.0.1，不对外网开放，也不会上传任何东西。'
+    Write-Host '  能不能关：能。关掉窗口或按 Ctrl+C 终止，服务就停了，页面会打不开；'
+    Write-Host '            mod 文件和 mods.json 不会丢。想让它一直在后台，最小化这个窗口即可，'
+    Write-Host '            也可以右键任务栏托盘里的小图标退出。'
+    Write-Host ('  ' + ('-' * 60)) -ForegroundColor DarkGray
+    Write-Host ("  服务地址：http://127.0.0.1:{0}/?t={1}" -f $port, $token)
+    Write-Host '  令牌每次启动随机生成，上面的链接里已经带上了。'
+    Write-Host ''
+    Show-Menu
+}
+
+function Show-Menu {
+    Write-Host ''
+    Write-Host ' 1  打开管理页面'
+    Write-Host ' 2  进入控制台'
+    Write-Host ' 3  重启服务'
+    Write-Host ' 4  启动游戏'
+    Write-Host ' 5  查看日志（末尾 30 行）'
+    Write-Host ' 0  停止服务并退出'
+    Write-Host ' 其他键：h 重看说明' -ForegroundColor DarkGray
+    Write-Host -NoNewline ' 请选择> '
+}
+
+function Show-CmdHelp {
+    Write-Host ''
+    Write-Host ' 命令（中文、英文都行，英文不区分大小写）：' -ForegroundColor Cyan
+    Write-Host '   帮助 / help            看这页'
+    Write-Host '   状态 / status          端口、令牌、运行时长、请求数、mod 数、游戏是否在跑'
+    Write-Host '   端口 / port            只打印端口'
+    Write-Host '   令牌 / token           打印带令牌的管理页面链接'
+    Write-Host '   打开 / open            用浏览器打开管理页面'
+    Write-Host '   列表 / mods            列出 mods 目录里的 mod 和启停状态'
+    Write-Host '   日志 [N] / log [N]     打印 modcore.log 末尾 N 行（默认 30）'
+    Write-Host '   持续输出 游戏 [关键词]  实时滚动 modcore.log（游戏/mods 日志），Ctrl+C 停止'
+    Write-Host '   持续输出 网页 [关键词]  实时滚动 server.log（网页服务日志），Ctrl+C 停止'
+    Write-Host '   游戏 / game            启动游戏'
+    Write-Host '   重启 / restart         重启服务（会开一个新窗口）'
+    Write-Host '   菜单 / menu            回到数字菜单'
+    Write-Host '   退出 / quit            停止服务并关闭窗口'
+    Write-Host ''
+    Write-Host ' 提示：持续输出只有 Ctrl+C 能停；停之前其它按键不会打断它。' -ForegroundColor DarkGray
+    Write-Host '       加点关键词只看关心的行，比如  持续输出 游戏 逆变' -ForegroundColor DarkGray
+}
+
+function Write-Prompt {
+    if ($script:mode -eq 'console') { Write-Host -NoNewline '> ' }
+    elseif ($script:mode -eq 'menu') { Write-Host -NoNewline ' 请选择> ' }
+}
+
+function Show-Status {
+    $started = $null
+    try { $started = [datetime]::Parse($ctx.StartedAt) } catch { }
+    $up = if ($started) { (Get-Date) - $started } else { [timespan]::Zero }
+    $modsNow = @(Get-ChildItem -LiteralPath $modsDirPath -Directory -ErrorAction SilentlyContinue)
+    $gameRun = Get-Process -Name 'Buckshot Roulette' -ErrorAction SilentlyContinue
+    Write-Host ''
+    Write-Host ("  端口      {0}" -f $port)
+    Write-Host ("  地址      {0}" -f $url)
+    Write-Host ("  启动于    {0}" -f $ctx.StartedAt)
+    Write-Host ("  运行时长  {0:hh\:mm\:ss}" -f $up)
+    Write-Host ("  请求数    {0}" -f $ctx.Requests)
+    Write-Host ("  mod 数量  {0}" -f $modsNow.Count)
+    Write-Host ("  游戏      {0}" -f $(if ($gameRun) { '运行中' } else { '未运行' }))
+    Write-Host ("  接口自愈  {0}" -f $(if ($ctx.LastRecover) { $ctx.LastRecover } else { '未发生' }))
+}
+
+function Show-ModList {
+    $enabled = @{}
+    try {
+        $cfgFile = Join-Path $modRoot 'mods.json'
+        if (Test-Path -LiteralPath $cfgFile) {
+            $o = Get-Content -LiteralPath $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($o.mods) { foreach ($p in $o.mods.PSObject.Properties) { $enabled[$p.Name] = [bool]$p.Value } }
+        }
+    } catch { }
+    $dirs = @(Get-ChildItem -LiteralPath $modsDirPath -Directory -ErrorAction SilentlyContinue)
+    if ($dirs.Count -eq 0) { Write-Host 'mods 目录里没有 mod。'; return }
+    Write-Host ''
+    foreach ($d in $dirs) {
+        $state = if ($enabled.ContainsKey($d.Name)) { if ($enabled[$d.Name]) { '启用' } else { '停用' } } else { '未记录' }
+        Write-Host ("  {0,-24} {1}" -f $d.Name, $state)
+    }
+}
+
+function Show-LogTail([int]$n) {
+    if ($n -le 0) { $n = 30 }
+    if (-not (Test-Path -LiteralPath $modcoreLog)) { Write-Host '还没有 modcore.log，先启动一次游戏。'; return }
+    Write-Host ("  —— modcore.log 末尾 {0} 行 ——" -f $n) -ForegroundColor DarkGray
+    try { Get-Content -LiteralPath $modcoreLog -Tail $n -Encoding UTF8 | ForEach-Object { Write-Host $_ } } catch {
+        Write-Host ('读取失败：' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
+
+function Start-Tail($which, $filter) {
+    $w = ''
+    if ($which) { $w = ([string]$which).ToLower() }
+    $path = $null
+    if ($w -in @('游戏', 'game', 'mods', 'mod')) { $path = $modcoreLog }
+    elseif ($w -in @('网页', 'web', 'server', '服务')) { $path = $errLog }
+    else {
+        Write-Host '用法：持续输出 游戏 [关键词]    或    持续输出 网页 [关键词]' -ForegroundColor Yellow
+        return
+    }
+    if (-not (Test-Path -LiteralPath $path)) {
+        Write-Host ("文件还不存在：{0}" -f $path) -ForegroundColor Yellow
+        return
+    }
+    $len = 0
+    try { $len = (Get-Item -LiteralPath $path).Length } catch { }
+    $script:tail = @{ path = $path; off = $len; partial = ''; filter = '' }
+    if ($filter) { $script:tail.filter = [string]$filter }
+    Write-Host ('开始持续输出：{0}，按 Ctrl+C 停止。' -f (Split-Path $path -Leaf)) -ForegroundColor DarkGray
+    if ($script:tail.filter) { Write-Host ('只显示包含「{0}」的行。' -f $script:tail.filter) -ForegroundColor DarkGray }
+}
+
+function Update-Tail {
+    if (-not $script:tail) { return }
+    $t = $script:tail
+    try {
+        if (-not (Test-Path -LiteralPath $t.path)) { return }
+        $len = (Get-Item -LiteralPath $t.path).Length
+        if ($len -lt $t.off) { $t.off = 0; $t.partial = '' }   # 文件被轮转或清空
+        if ($len -eq $t.off) { return }
+        $fs = [System.IO.File]::Open($t.path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            [void]$fs.Seek($t.off, [System.IO.SeekOrigin]::Begin)
+            $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+            $chunk = $sr.ReadToEnd()
+            $t.off = $fs.Position
+            $sr.Dispose()
+        } finally { $fs.Dispose() }
+        $text = $t.partial + $chunk
+        $lines = $text -split "`r?`n"
+        $t.partial = $lines[$lines.Count - 1]
+        for ($i = 0; $i -lt $lines.Count - 1; $i++) {
+            $ln = $lines[$i]
+            if ($t.filter -and ($ln -notlike ('*' + $t.filter + '*'))) { continue }
+            Write-Host $ln
+        }
+    } catch { }
+}
+
+function Start-Game {
+    if (-not (Test-Path -LiteralPath $gameExe)) {
+        Write-Host ("找不到游戏：{0}" -f $gameExe) -ForegroundColor Yellow
+        return
+    }
+    if (Get-Process -Name 'Buckshot Roulette' -ErrorAction SilentlyContinue) {
+        Write-Host '游戏已经在运行了。'
+        return
+    }
+    try {
+        Start-Process -FilePath $gameExe -WorkingDirectory $gameDir
+        Write-Host '已启动游戏。'
+    } catch { Write-Host ('启动失败：' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+
+function Stop-Manager([bool]$waitKey) {
+    Write-Host ''
+    Write-Host '正在停止服务…' -ForegroundColor DarkGray
+    try { $ctx.Stop = $true } catch { }
+    try { if ($ctx.Listener) { $ctx.Listener.Abort() } } catch { }
+    try { $notify.Visible = $false; $notify.Dispose() } catch { }
+    try { Remove-Item -LiteralPath $sessionFile -Force -ErrorAction SilentlyContinue } catch { }
+    try { Remove-Item -LiteralPath $portFile -Force -ErrorAction SilentlyContinue } catch { }
+    if ($waitKey) {
+        Write-Host '服务已停止，mod 与 mods.json 没有改动。按任意键关闭窗口。' -ForegroundColor Green
+        try { [void][Console]::ReadKey($true) } catch { }
+    }
+    [Environment]::Exit(0)
+}
+
+function Restart-Manager {
+    Write-Host '正在重启服务，稍后会弹出新窗口…' -ForegroundColor DarkGray
+    $cmdPath = Join-Path $here 'manager.cmd'
+    try {
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-Command',
+            ("Start-Sleep -Seconds 2; Start-Process -FilePath '{0}'" -f $cmdPath)
+        ) | Out-Null
+    } catch { Write-Host ('重启失败：' + $_.Exception.Message) -ForegroundColor Yellow; return }
+    Stop-Manager $false
+}
+
+function Invoke-Line([string]$line) {
+    $line = $line.Trim()
+    if ($line -eq '') { return }
+    $parts = @($line -split '\s+')
+    $c = $parts[0].ToLower()
+    $a1 = if ($parts.Count -gt 1) { $parts[1] } else { '' }
+    $a2 = if ($parts.Count -gt 2) { $parts[2] } else { '' }
+    switch ($c) {
+        { $_ -in @('help', '帮助', '?', '？') } { Show-CmdHelp }
+        { $_ -in @('status', '状态') } { Show-Status }
+        { $_ -in @('port', '端口') } { Write-Host ("端口 {0}" -f $port) }
+        { $_ -in @('token', '令牌', '地址') } { Write-Host $url }
+        { $_ -in @('open', '打开') } { Start-Process $url; Write-Host '已打开管理页面。' }
+        { $_ -in @('mods', '列表') } { Show-ModList }
+        { $_ -in @('log', '日志') } {
+            $n = 30
+            if ($a1) { [void][int]::TryParse($a1, [ref]$n) }
+            Show-LogTail $n
+        }
+        { $_ -in @('tail', '持续输出', '跟随') } { Start-Tail $a1 $a2; return }
+        { $_ -in @('game', '游戏', '启动游戏') } { Start-Game }
+        { $_ -in @('restart', '重启', '重启服务') } { Restart-Manager; return }
+        { $_ -in @('menu', '菜单') } { $script:mode = 'menu'; Show-Menu; return }
+        { $_ -in @('quit', 'exit', '退出') } { Stop-Manager $true; return }
+        default { Write-Host ("不认识这个命令：{0}（输入 帮助 看全部）" -f $c) -ForegroundColor DarkGray }
+    }
+}
+
+function Handle-Key($k) {
+    $isCtrlC = (($k.Modifiers -band [ConsoleModifiers]::Control) -and $k.Key -eq [ConsoleKey]::C)
+    if ($script:tail) {
+        # 持续输出期间只认 Ctrl+C，别的键不打断
+        if ($isCtrlC) {
+            $script:tail = $null
+            Write-Host ''
+            Write-Host '已停止持续输出，服务仍在运行。' -ForegroundColor DarkGray
+            Write-Prompt
+        }
+        return
+    }
+    if ($isCtrlC) {
+        Write-Host ''
+        Write-Host ' 已暂停输入。 1 返回菜单（服务继续）   2 终止服务并关闭窗口' -ForegroundColor Yellow
+        $script:mode = 'ctrl'
+        $script:inBuf = ''
+        return
+    }
+    if ($script:mode -eq 'ctrl') {
+        if ($k.KeyChar -eq '1') { $script:mode = 'menu'; $script:inBuf = ''; Show-Menu; return }
+        if ($k.KeyChar -eq '2') { Stop-Manager $true; return }
+        return
+    }
+    if ($k.Key -eq [ConsoleKey]::Enter) {
+        Write-Host ''
+        $line = $script:inBuf
+        $script:inBuf = ''
+        if ($script:mode -eq 'menu') {
+            $pick = $line.Trim().ToLower()
+            if ($pick -eq '0') { Stop-Manager $true; return }
+            elseif ($pick -eq '1') { Start-Process $url; Write-Host '已打开管理页面。' }
+            elseif ($pick -eq '2') { $script:mode = 'console'; Show-CmdHelp }
+            elseif ($pick -eq '3') { Restart-Manager; return }
+            elseif ($pick -eq '4') { Start-Game }
+            elseif ($pick -eq '5') { Show-LogTail 30 }
+            elseif ($pick -eq 'h') { Show-Banner; return }
+            elseif ($pick -eq '') { }
+            else { Write-Host '不认识的选项，输入 0-5 或 h。' -ForegroundColor DarkGray }
+        } else {
+            Invoke-Line $line
+        }
+        if (-not $script:tail) { Write-Prompt }
+        return
+    }
+    if ($k.Key -eq [ConsoleKey]::Backspace) {
+        if ($script:inBuf.Length -gt 0) {
+            $script:inBuf = $script:inBuf.Substring(0, $script:inBuf.Length - 1)
+            Write-Host "`b `b" -NoNewline
+        }
+        return
+    }
+    if ($k.KeyChar -and [int]$k.KeyChar -ge 32) {
+        $script:inBuf += $k.KeyChar
+        Write-Host $k.KeyChar -NoNewline
+    }
+}
+
+if (-not $interactive) {
+    # 没有真实控制台（比如被重定向）：退回原来的纯托盘模式
+    [System.Windows.Forms.Application]::Run($script:appContext)
+} else {
+    Show-Banner
+    while (-not $ctx.Stop) {
+        [System.Windows.Forms.Application]::DoEvents()
+        if ($script:tail) { Update-Tail }
+        $pressed = $false
+        try { $pressed = [Console]::KeyAvailable } catch { $pressed = $false }
+        if ($pressed) {
+            try { Handle-Key ([Console]::ReadKey($true)) } catch { }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    # 循环退出（例如页面点了「退出管理器」）时统一收尾，别把 session.json 留下
+    try { $script:watch.Stop() } catch { }
+    try { $notify.Visible = $false; $notify.Dispose() } catch { }
+    try { Remove-Item -LiteralPath $sessionFile -Force -ErrorAction SilentlyContinue } catch { }
+    try { Remove-Item -LiteralPath $portFile -Force -ErrorAction SilentlyContinue } catch { }
+    try { if ($ctx.Listener) { $ctx.Listener.Abort() } } catch { }
+}
+
